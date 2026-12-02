@@ -36,7 +36,7 @@ Ops-core expose API:
 | SKU Detail API | `sku.v1.yaml` | SKU Active không đồng nghĩa có hàng bán. |
 | Product Activation Status API | `product-activation.v1.yaml` | Product Active không đồng nghĩa Sellable. |
 | Recipe / Formula read API | `recipe-formula-bom.v1.yaml`, `recipe-formula-bom.v2.yaml` | v1 Recipe/Formula operations frozen/deprecated; v2 uses canonical lifecycle plus separate formula_kind and remains contract-only until X04 and consumer gates close. |
-| Availability / Sellable Check API | `availability-sellable.v1.yaml` | Read/check only; single version. Exact-UOM and fail-closed quantities are opt-in through `uom_code`; no reservation or mutation. |
+| Availability / Sellable Check API | `availability-sellable.v1.yaml` | Read/check only; single version. Exact-UOM and fail-closed quantities are opt-in through `uom_code`; `hộp` also counts cartons (`thùng` × `boxes_per_carton` of the ACTIVE CARTON trade item, D-m12-151); no reservation or mutation. |
 | Inventory external reads | `inventory.v1.yaml` | Stock balance, ledger, stock alert và allocation là read-only projections; ledger remains ops-core truth. |
 | Warehouse external reads | `warehouse.v1.yaml` | Warehouse, location và receipt projections không thực hiện command hoặc ledger mutation. |
 

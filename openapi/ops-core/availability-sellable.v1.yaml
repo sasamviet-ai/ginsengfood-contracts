@@ -204,7 +204,12 @@ components:
             Top-level rather than read off requested_quantity.unit because EXISTENCE mode asks "how much is
             there" without sending a quantity, so nothing else carries the unit. When both are supplied,
             requested_quantity.unit must equal uom_code exactly - a mismatch is 422, never a silent pick.
-            Ordinal match: no case folding, no conversion, no mixed-UOM aggregation.
+            Ordinal match: no case folding, no conversion, no mixed-UOM aggregation, with one exception
+            (D-m12-151, 2026-11-30): when uom_code is "hộp" the provider counts the hộp stock lines plus each
+            thùng stock line times boxes_per_carton of the SKU's ACTIVE CARTON trade item (the same number the
+            SKU reports in sellable_uoms). A thùng line counts only when it passes the same sellable conditions
+            as a hộp line, and a SKU without a carton spec counts boxes only. Every other uom_code is counted
+            exactly.
             Merged in from the retired POST /v2/availability/check under
             OWNER-DIRECTIVE-2026-09-09-AVAILABILITY-V1-ONLY.
         channel_context:

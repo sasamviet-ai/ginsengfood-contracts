@@ -4,6 +4,26 @@ Changelog này ghi lại thay đổi của contract repo `ginsengfood-contracts`
 
 ## Unreleased
 
+### Reserve: total hold time 7 days by default, configurable, hard ceiling 30 days (D-m12-168)
+
+Decision D-m12-168 of 02/12/2026, replacing the 48-hour number that QT-CHUNG-016 set on 16/11/2026 (QT-CHUNG-016 introduced the cap; this changes only its numbers). ops-core (M12) builds the same numbers. **Classification: new current default and a new configuration ceiling; no field, status code, `error.code` or reason token is added, removed or retyped, no field type changes, and no request that was accepted before is refused now.**
+
+- **Total.** The total hold time of one hold, counted from its `requested_at` with every extension included, goes from 48 hours to 7 days by default: `x-provider-limits.max_total_hold_minutes: 10080` (was 2880). It is set by provider configuration (`MaximumTotalHoldMinutes`); the provider accepts it between `max_hold_window_minutes` and the new hard ceiling `x-provider-limits.max_total_hold_config_ceiling_minutes: 43200` (30 days) and refuses to start outside that range. `max_total_hold_decision: D-m12-168, 2026-12-02`.
+- **Unchanged.** The per-call hold window stays 26 hours by default and never more than 48 hours (`max_hold_window_minutes: 1560`, `max_hold_window_config_ceiling_minutes: 2880`). The cut stays: an extension past `requested_at` plus the total is cut to that moment and answered `200 ALREADY_RESERVED` with the cut `expires_at`, never refused. When the time is up the provider releases the hold on its own. The guaranteed minimums do not change, and the total is still not one of them.
+- **Release reason.** A release because the total was reached carries its own release reason (total hold time reached), distinct from a plain expiry at a per-call `expires_at`. The release reason stays provider-internal: this contract has no release-reason field or enum and adds none, so on the wire the line reads `RELEASED` either way.
+- **Consumer (M3).** The smaller number wins: a provider still configured or built with 48 hours simply cuts earlier, which a consumer that reads `allocations[].expires_at` of every `200 ALREADY_RESERVED` answer already handles. Nothing changes on the consumer side.
+
+Files: `inventory.v1.yaml` (reserve description, `200`, `x-provider-limits` and its comment), `external-allocation-reserve-request.schema.json` (`expires_at`), `external-allocation-reserve-result.schema.json` (`$comment`), `external-allocation-reserve-line.schema.json` (`requested_at`, `expires_at`), `state-machines/ops/allocation-state.md` (RESERVED -> RESERVED row, expiry row, notes), `docs/m3-allocation-integration-notes.md` (sections 2 and 7). Pinned by `external-allocation-write-v1.contract.test.mjs`.
+
+### Availability asked in `hộp` counts cartons too (D-m12-151, wording only)
+
+Decision D-m12-151 of 30/11/2026. **Classification: description text only; no field, type, enum, status code or reason token changes.**
+
+- When `uom_code` is `hộp`, `available_quantity` and `sellable_quantity` count the `hộp` stock lines plus each `thùng` stock line × `boxes_per_carton` of the SKU's ACTIVE CARTON trade item (the same number the SKU reports in `sellable_uoms`). A `thùng` line counts only when it passes the same sellable conditions as a `hộp` line, and a SKU without a carton spec counts boxes only. Every other `uom_code` is still counted exactly, with no conversion.
+- Holds do not convert: `reserveInventoryAllocationV1` still takes `uom_code` exactly (`external-allocation-reserve-request.schema.json` unchanged), so a `hộp` reserve holds only `hộp` lines and can cover less than a `hộp` availability number that includes cartons.
+
+Files: `availability-sellable.v1.yaml` (request `uom_code`), `availability-consumer.v1.yaml` (request `uom_code`), `sellable-status.schema.json` (`uom_code`, `available_quantity`, `sellable_quantity`), `openapi/ops-core/README.md` (Availability row).
+
 ### Reserve: total hold time capped at 48 hours from `requested_at`, an extension past it is cut (QT-CHUNG-016)
 
 Owner rule QT-CHUNG-016 of 16/11/2026 (the system owner), as built in ops-core `13f4ecdd9` (`ExternalAllocationHoldLimits.MaximumTotalHoldMinutes`, `ReserveExternalInventoryAllocationHandler`). Before it, a consumer that kept extending a hold with new keys could hold stock for days. **Classification: behaviour change of the repeat call; no field, status code, `error.code` or reason token is added, removed or retyped, and no request that was accepted before is refused now.**
