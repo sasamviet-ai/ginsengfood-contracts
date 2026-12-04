@@ -80,12 +80,11 @@ components:
           type: string
           enum: ["hộp", "thùng", "lọ", "hũ"]
           description: >-
-            Optional. Supplying it makes the response carry the quantity block. Case-sensitive, no
-            conversion, no mixed-unit aggregation, with one exception (D-m12-151): for "hộp" the provider
-            counts the hộp stock lines plus each thùng stock line times boxes_per_carton of the SKU's ACTIVE
-            CARTON trade item (the same number the SKU reports in sellable_uoms). A thùng line counts only when
-            it passes the same sellable conditions as a hộp line, and a SKU without a carton spec counts boxes
-            only. Every other unit is counted exactly.
+            Optional. Supplying it makes the response carry the quantity block. Match the unit case
+            exactly. For "hộp" (D-m12-151), the provider counts loose boxes and the contents of whole
+            cartons eligible to open under the reserve rules, using the immutable factor captured in
+            authoritative packaging records for those cartons. Every other unit counts stock recorded
+            in that exact unit. The consumer uses the quantities supplied by the provider.
         channel_context:
           $ref: "../../schemas/common/source-ref.schema.json"
           description: Consumer context only; it is not an authorization or sellable-decision input.

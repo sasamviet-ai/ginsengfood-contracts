@@ -8,9 +8,9 @@ info:
     scope-bound full-snapshot cursors; delta feeds are not published in v1. The only write
     surface is the pair of hold commands on /v1/inventory/allocations: reserve
     (reserveInventoryAllocationV1) and consumer self-release (releaseInventoryAllocationV1).
-    Both are deliberate, owner-approved exceptions to the read/check-only default; neither moves
-    goods or writes a ledger entry. Confirming, issuing and warehouse release stay with warehouse
-    operations.
+    Ops-core owns inventory truth. When a reserve in hộp requires cartons to be opened, ops-core
+    records an internal stock reclassification in the same transaction as the hold. Confirming,
+    issuing and warehouse release stay with warehouse operations.
 servers:
   - url: https://api.example.local
     description: Placeholder only.
@@ -142,7 +142,9 @@ paths:
   /v1/inventory/stock-balances:
     get:
       summary: List external stock balance projections
-      description: Returns a derived, read-only stock snapshot. This snapshot is not final sell authority and cannot be used to mutate the ledger.
+      description: >-
+        Returns a derived, read-only stock snapshot in the units recorded on each stock row.
+        Use the availability check for sell decisions and carton equivalents in hộp.
       operationId: listStockBalancesV1
       tags: [inventory]
       security:
@@ -432,9 +434,16 @@ paths:
         Synchronous hold on finished-goods stock. The provider selects lots in a deterministic
         allocation order and applies the same sellability guard as the internal allocation path
         (batch release, warehouse receipt confirmation, quality hold, expiry, recall, sale lock).
-        Reservation is full-fill only: a shortage reserves nothing and returns INSUFFICIENT_STOCK.
-        The hold does not write a ledger entry, does not move goods, and does not confirm or release
-        the allocation. Confirming and issuing belong to warehouse operations; the consumer can end its
+        Match the requested UOM exactly. For hộp (D-m12-151), use eligible loose boxes first.
+        To fill the remainder, ops-core opens only the whole eligible cartons needed in allocation order.
+        Each opened carton must have authoritative packaging records that identify its box contents and
+        the immutable boxes-per-carton factor applicable to the stock. Apply the sellability guard and
+        FEFO within each group. Other UOMs reserve only stock in that exact unit.
+        Ops-core records paired carton decrease and corresponding box increase under one warehouse
+        ledger reference, with source lot trace preserved. Opening and holding commit together and roll
+        back together. Reservation is full-fill only: a shortage reserves nothing and returns
+        INSUFFICIENT_STOCK. The response uses the requested unit and existing allocation line shape.
+        Confirming and issuing belong to warehouse operations; the consumer can end its
         own RESERVED hold only through releaseInventoryAllocationV1, and a hold it does not release
         expires on its own (default 30 minutes; at most the provider's maximum hold window, 26 hours by
         default and never more than 48 hours; expires_at is a request field; an extension never moves it
@@ -462,9 +471,9 @@ paths:
         later expires_at is cut to that moment and the 200 ALREADY_RESERVED answer carries the cut
         expires_at, so the consumer reads allocations[].expires_at of the answer; a hold already at that
         moment is not moved, and the expiry worker releases it there (QT-CHUNG-016, D-m12-168). That
-        release carries its own release reason (total hold time reached), distinct from a plain expiry at a
-        per-call expires_at; the release reason is provider-internal, not a wire field, so the line still
-        reads RELEASED.
+        release records the total-hold-cap reason separately from ordinary per-call expiry. REST continues to
+        report RELEASED. The M3-only event ops-core.inventory.allocation-total-hold-cap-released.v1
+        carries the reason once the cap expiry release actually commits.
         A replay of the original
         key still returns the original answer, original expires_at included. A hold already past its
         expires_at that the provider's expiry worker has not released yet is never extended or revived: the
@@ -510,9 +519,9 @@ paths:
       # it), extensions included: an extension past it is cut to it, never refused for it (QT-CHUNG-016). Its current
       # default is 10080 (7 days, D-m12-168, 2026-12-02; QT-CHUNG-016 set 2880 = 48 hours on 2026-11-16).
       # max_total_hold_config_ceiling_minutes is the hard ceiling: the provider accepts the total between
-      # max_hold_window_minutes and 43200 (30 days) and refuses to start outside that range. A release because the total
-      # was reached carries its own release reason (provider-internal), distinct from a plain per-call expiry. It is a
-      # current default, not one of guaranteed_minimums.
+      # max_hold_window_minutes and 43200 (30 days) and refuses to start outside that range. The expiry worker records
+      # the reason on release; the dedicated M3 cap-release event carries it after commit. The total is a current
+      # default, not one of guaranteed_minimums.
       x-provider-limits:
         config_section: ExternalApi:AllocationHoldLimits
         status: CURRENT_DEFAULTS
@@ -545,6 +554,10 @@ paths:
           application/json:
             schema:
               $ref: "../../schemas/ops/x03b/external-allocation-reserve-request.schema.json"
+            examples:
+              boxesFromLooseAndCarton:
+                summary: Request 15 boxes from eight loose boxes and one eligible carton of ten.
+                externalValue: ../../examples/api/x03b/allocation-reserve.request.json
       responses:
         "200":
           headers:
@@ -578,6 +591,10 @@ paths:
                     properties:
                       data:
                         $ref: "../../schemas/ops/x03b/external-allocation-reserve-result.schema.json"
+              examples:
+                boxesFromLooseAndCarton:
+                  summary: Fifteen boxes held, eight from loose stock and seven from one opened carton.
+                  externalValue: ../../examples/api/x03b/allocation-reserve.response.json
         "400":
           description: INVALID_REQUEST for a malformed body.
           x-error-code: INVALID_REQUEST
@@ -674,7 +691,8 @@ paths:
         created for the source (source_object_type, source_object_id) and that has not expired, or
         releases nothing: the body carries no quantity and no lot. The effect is that of a warehouse
         release or a hold expiry - the quantity returns to the lot's available quantity, no ledger
-        entry is written, no goods move - and the allocation reads RELEASED.
+        entry is written, no goods move - and the allocation reads RELEASED. For a box hold filled from
+        opened cartons, the released quantity becomes available in boxes.
         Verdict order, looking only at lines of the calling principal: a CONFIRMED or ISSUED line means
         409 ALLOCATION_CONFLICT and nothing at all is released (the warehouse committed part of the
         order; contact the warehouse); otherwise every RESERVED line still inside its expiry is

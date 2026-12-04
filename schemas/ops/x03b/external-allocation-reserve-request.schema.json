@@ -3,7 +3,7 @@
   "$id": "external-allocation-reserve-request.schema.json",
   "title": "External inventory allocation reserve request",
   "description": "Synchronous finished-goods reservation requested by the external sales platform. The provider selects the lots; the consumer never supplies an ops-core lot balance identifier.",
-  "$comment": "OWNER-DIRECTIVE-2026-09-05-EXT-ALLOC-RESERVE (option A). This is the only external write surface; every other /v1 operation stays read/check-only under EXT-OD-07. Identity rules follow EXT-OD-02: source_object_id is the consumer-owned UUID and is stored verbatim. UOM rules follow EXT-OD-03: exact case-sensitive code, no conversion, no mixed-UOM aggregation, full-fill only.",
+  "$comment": "OWNER-DIRECTIVE-2026-09-05-EXT-ALLOC-RESERVE (option A), EXT-OD-02, EXT-OD-03, D-m12-151. Use the original source_object_id and an exact case-sensitive UOM. Ops-core may open eligible cartons internally when needed for a full box hold.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -20,7 +20,7 @@
     "uom_code": {
       "type": "string",
       "enum": ["hộp", "thùng", "lọ", "hũ"],
-      "description": "Required case-sensitive ACTIVE approved finished-goods stock UOM code, exactly as stored in ref_uom: lowercase Vietnamese with diacritics. No case folding, conversion, or mixed-UOM aggregation is allowed - 'HỘP', 'Hop' and 'BOX' are all rejected. Fixed 2026-09-07: this field previously declared pattern ^[A-Z][A-Z0-9_]{0,31}$, which no code in ref_uom can match, so every reserve request was rejected with 422."
+      "description": "Required case-sensitive ACTIVE approved finished-goods stock UOM code as stored in ref_uom. For hộp, ops-core uses eligible loose boxes first and may open eligible whole cartons internally using the captured packaging records for that stock. The hold and every allocation line are in the requested UOM. Other UOMs use only stock recorded in that exact unit."
     },
     "requested_quantity": {
       "type": "string",

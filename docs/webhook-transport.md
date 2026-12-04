@@ -11,7 +11,8 @@ The security rules of the webhook (header semantics, key version and rotation, t
 - The pull model is the source of truth. A webhook only says "something changed, pull again". It must not be used to rebuild stock or sale state from the event stream.
 - Delivery is **at-least-once**: the same event can arrive more than once, and order between events is not promised. Use `occurredAt` and pull.
 - One endpoint receives all routed event types; `eventType` tells them apart.
-- Allocation events (hold, release, issue) are not routed. Stock events are hints only: a warehouse-receipt event, in particular, is not a stock source (OD-C18), and a sale-lock release event does not mean "sellable again" (OD-C20) - only `POST /v1/availability/check` answers that.
+- The allocation route is limited to `ops-core.inventory.allocation-total-hold-cap-released.v1`. The expiry worker queues one event in the release transaction for each M3-owned allocation it actually releases at its applied total hold cap. Delivery starts after commit. Ordinary expiry, manual release, consumer self-release, creation and issue keep their existing delivery behavior.
+- Check stock and sellability with `POST /v1/availability/check`. Warehouse-receipt events and sale-lock release events are prompts to read the current verdict (OD-C18, OD-C20).
 
 ## 2. Request
 
@@ -50,9 +51,9 @@ The normative list, with the answer to give for each failure, is `webhook-securi
 2. Signature: recompute it and compare with `X-Webhook-Signature` using a constant-time comparison. Mismatch: answer `401`.
 3. Clock skew: reject when `|receive time - X-Webhook-Timestamp|` exceeds **300 seconds**. Keep the receiver clock on NTP. The sender does not apply this threshold itself, and every retry has a fresh timestamp, so an honest retry is not rejected by it.
 4. Deduplicate on `X-Outbox-Event-Id`: delivery is at-least-once, so record the id with an atomic insert for at least 24 hours, process an event once and answer `2xx` for repeats.
-5. Answer `2xx` quickly and process afterwards. For an event type the receiver does not care about, or a body whose `eventType` is missing or malformed (a signed body that is not one of the 13 types is a provider defect: answer `2xx`, alert, see `webhook-security.md` section 5), answer `2xx` and ignore it: a `4xx` sends the event to dead-letter (section 6).
+5. Answer `2xx` quickly and process afterwards. For an event type the receiver does not care about, or a body whose `eventType` is missing or malformed (a signed body that is not one of the 14 types is a provider defect: answer `2xx`, alert, see `webhook-security.md` section 5), answer `2xx` and ignore it: a `4xx` sends the event to dead-letter (section 6).
 
-## 5. Routed event types (13)
+## 5. Routed event types (14)
 
 | Group | `eventType` | Schema |
 | --- | --- | --- |
@@ -65,12 +66,15 @@ The normative list, with the answer to give for each failure, is `webhook-securi
 | Inventory | `ops-core.inventory.stock-below-threshold.v1` | `events/ops-core/inventory/stock-below-threshold.v1.json` |
 | Inventory | `ops-core.inventory.stockout-risk-detected.v1` | `events/ops-core/inventory/stockout-risk-detected.v1.json` |
 | Inventory | `ops-core.inventory.warehouse-receipt-confirmed.v1` | `events/ops-core/inventory/warehouse-receipt-confirmed.v1.json` |
+| Inventory | `ops-core.inventory.allocation-total-hold-cap-released.v1` | `events/ops-core/inventory/allocation-total-hold-cap-released.v1.json` |
 | Recall / sale lock | `ops-core.recall.recall-case-opened.v1` | `events/ops-core/recall/recall-case-opened.v1.json` |
 | Recall / sale lock | `ops-core.recall.sale-lock-activated.v1` | `events/ops-core/recall/sale-lock-activated.v1.json` |
 | Recall / sale lock | `ops-core.recall.stop-sale-required.v1` | `events/ops-core/recall/stop-sale-required.v1.json` |
 | Recall / sale lock | `ops-core.recall.sale-lock-released.v1` | `events/ops-core/recall/sale-lock-released.v1.json` |
 
 The four recall / sale-lock events are the ones a seller must not miss: they stop further selling. Other `ops-core.*` event types published on the bus (for example `product-suspended`, accounting and evidence events) have no external delivery route and are never sent to this endpoint.
+
+For a cap release, M3 deduplicates by `eventId` and reconciles the original `(source_object_type, source_object_id)` through `GET /v1/inventory/allocations?sourceObjectId=...`. Multiple allocations of the same source may each emit an event. The snapshot reports current hold status and quantity. Use the event's `reason_code` for the release it identifies and the snapshot for current state. See [M3 allocation integration notes](m3-allocation-integration-notes.md).
 
 ## 6. Responses, retry and dead-letter
 

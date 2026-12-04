@@ -16,7 +16,7 @@ An allocation is one hold of finished-goods stock on one warehouse lot. One rese
 | CONFIRMED | ISSUED | Warehouse | A sales issue document linked to exactly this allocation is applied. Terminal. |
 | RESERVED | RELEASED | Consumer, `POST /v1/inventory/allocations/release` | Only lines created by the calling service principal, and only while the hold has not expired. |
 | RESERVED | RELEASED | Warehouse | Warehouse release with a reason. |
-| RESERVED | RELEASED | Provider expiry worker | `expires_at` has passed. The reason is recorded internally; the status alone reads RELEASED. A release because the maximum total hold was reached has its own reason, distinct from a plain per-call expiry (D-m12-168). |
+| RESERVED | RELEASED | Provider expiry worker | `expires_at` has passed. REST reads RELEASED. An M3-owned allocation actually released at its applied total hold cap emits `ops-core.inventory.allocation-total-hold-cap-released.v1` after commit. |
 | CONFIRMED | RELEASED | Warehouse | Warehouse release with a reason. Not available to the consumer. |
 
 ## Blocked Transitions
@@ -30,12 +30,13 @@ An allocation is one hold of finished-goods stock on one warehouse lot. One rese
 | RELEASED | any | Terminal state. A second release is `409 ALLOCATION_NOT_HELD`. |
 | CONFIRMED | RELEASED (consumer) | The warehouse committed part of the order; releasing the rest would leave half an order held. `releaseInventoryAllocationV1` answers `409 ALLOCATION_CONFLICT` and releases nothing. |
 | RESERVED | ISSUED | An issue document can only consume a CONFIRMED allocation, because a RESERVED one may expire between drafting and applying the document. |
-| Any state | Ledger entry | Reserve and release never write an inventory ledger entry; only the warehouse issue document that makes a line ISSUED moves goods. |
+| Any state | Consumer-directed ledger write | Warehouse issue and internal carton-to-box ledger entries are owned by ops-core. |
 
 ## Notes
 
 - Expiry applies to RESERVED only. CONFIRMED never expires on its own, and expiry always ends in RELEASED.
-- The expiry worker releases a RESERVED line at its `expires_at`, and an extension never moves that past the line's `requested_at` plus the provider's maximum total hold (7 days by default, QT-CHUNG-016, D-m12-168). A line cut to that moment is released there, within about a minute (the worker sweeps every minute). A line extended past that moment before this provider build, or before the total was configured lower, keeps its later `expires_at`, because a hold is never shortened. A CONFIRMED line has no expiry and is not affected. A release at the total carries its own release reason (total hold time reached), distinct from a plain expiry at a per-call `expires_at`; the reason is provider-internal, so the line reads RELEASED either way.
+- The expiry worker releases a RESERVED line at its `expires_at`, and an extension never moves that past the line's `requested_at` plus the provider's maximum total hold (7 days by default, QT-CHUNG-016, D-m12-168). A line cut to that moment is released there, within about a minute (the worker sweeps every minute). A line extended past that moment before this provider build, or before the total was configured lower, keeps its later `expires_at`, because a hold is never shortened. A CONFIRMED line has no expiry and is not affected. The expiry worker records the reason of the actual release. For M3 allocations released at the applied cap, the dedicated event carries `ALLOCATION_TOTAL_HOLD_CAP_REACHED` and REST reads RELEASED.
+- When a box hold requires an eligible carton to be opened, ops-core commits the paired carton decrease and box increase with the hold. A later release or expiry returns the opened boxes to available stock.
 - Expiry is not distinguishable from an operator release or a consumer self-release through `status` alone; all three read RELEASED.
 - A RESERVED line whose `expires_at` has passed but which the expiry worker has not swept yet cannot be released by the consumer (`409 ALLOCATION_NOT_HELD`); the worker releases it. A repeat reserve for it is `409 ALLOCATION_CONFLICT` without `details`, never an extension: reserve again with a new key once the worker released it, which places a new hold with a new `requested_at`.
 - ISSUED adds no field to `external-inventory-allocation.schema.json`: a consumer reading an ISSUED row sees the same fields as before, with `confirmed_at` set.

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/ops-core/inventory/allocation-total-hold-cap-released.v1.json",
+  "title": "Allocation Total Hold Cap Released Event v1",
+  "description": "One signal per M3-owned allocation actually released by the expiry worker at its applied total hold cap. Published after the release commits. Re-read the source allocations before deciding the state of an order line.",
+  "$comment": "WP-NKB, QT-CHUNG-016, D-m12-168. Ordinary expiry, manual release, and consumer self-release do not emit this event.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Unique event UUID. Reused on every delivery attempt of this event."
+    },
+    "eventType": {
+      "type": "string",
+      "const": "ops-core.inventory.allocation-total-hold-cap-released.v1"
+    },
+    "eventVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "const": "ops-core"
+    },
+    "correlationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allocation_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The allocation that moved from RESERVED to RELEASED."
+        },
+        "source_object_type": {
+          "type": "string",
+          "enum": ["EXTERNAL_ORDER_ITEM", "EXTERNAL_ORDER"],
+          "description": "EXTERNAL_ORDER_ITEM for M3 order lines. EXTERNAL_ORDER is accepted for legacy M3 order holds."
+        },
+        "source_object_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Original M3 source UUID from the allocation. Several allocations can share this source."
+        },
+        "reason_code": {
+          "type": "string",
+          "const": "ALLOCATION_TOTAL_HOLD_CAP_REACHED"
+        },
+        "released_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Time recorded for the committed release and carried unchanged across delivery attempts."
+        }
+      },
+      "required": ["allocation_id", "source_object_type", "source_object_id", "reason_code", "released_at"]
+    }
+  },
+  "required": ["eventId", "eventType", "eventVersion", "occurredAt", "source", "correlationId", "data"]
+}

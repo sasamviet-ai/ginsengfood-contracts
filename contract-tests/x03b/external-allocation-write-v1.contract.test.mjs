@@ -358,6 +358,7 @@ for (const relative of reserveRequestFiles) {
   const request = parseJson(relative);
   validateAgainst(reserveRequestSchema, request);
   expectInvalid(reserveRequestSchema, value => { value.channel = "web"; }, request, /not whitelisted/);
+  expectInvalid(reserveRequestSchema, value => { value.boxes_per_carton = 10; }, request, /not whitelisted/);
   expectInvalid(reserveRequestSchema, value => { value.requested_quantity = 15; }, request, /expected string/);
   expectInvalid(reserveRequestSchema, value => { value.uom_code = "HỘP"; }, request, /enum/);
   expectInvalid(reserveRequestSchema, value => { value.source_object_type = "SHIPMENT_REFERENCE"; }, request, /enum/);
@@ -379,6 +380,14 @@ for (const relative of reserveResponseFiles) {
   issuedLine.allocations[0].status = "ISSUED";
   validateAgainst(reserveResultSchema, issuedLine);
 }
+
+const cartonOpeningRequest = parseJson(reserveRequestFiles[0]);
+const cartonOpeningResponse = parseJson(reserveResponseFiles[0]).data;
+assert.equal(cartonOpeningRequest.uom_code, "hộp");
+assert.equal(cartonOpeningResponse.uom_code, cartonOpeningRequest.uom_code);
+assert.equal(cartonOpeningResponse.reserved_quantity, cartonOpeningRequest.requested_quantity);
+assert.deepEqual(cartonOpeningResponse.allocations.map(row => row.unit), ["hộp", "hộp"]);
+assert.deepEqual(cartonOpeningResponse.allocations.map(row => row.allocated_quantity), ["8.000", "7.000"]);
 
 for (const relative of releaseRequestFiles) {
   const request = parseJson(relative);
@@ -592,7 +601,7 @@ for (const token of [
   assert.ok(webhook.includes(token), `webhook transport spec must mention ${token}`);
 }
 const webhookEventTypes = [...webhook.matchAll(/`(ops-core\.[a-z]+\.[a-z-]+\.v1)`/g)].map(match => match[1]);
-assert.equal(new Set(webhookEventTypes).size, 13, "webhook transport spec lists exactly 13 routed event types");
+assert.equal(new Set(webhookEventTypes).size, 14, "webhook transport spec lists exactly 14 routed event types");
 for (const eventType of new Set(webhookEventTypes)) {
   const [, group, name] = eventType.match(/^ops-core\.([a-z]+)\.([a-z-]+)\.v1$/);
   const eventFile = `events/ops-core/${group}/${name}.v1.json`;
@@ -630,7 +639,7 @@ for (const reason of ["HOLD_LIMIT_REACHED", "HOLD_SHARE_LIMIT_REACHED", "REQUEST
 // and never again "no limit on the number of extensions" (which read as an unlimited hold; it replaced D-lead-051 "no total ceiling").
 // D-m12-168 (02/12/2026): the total's default goes from 2880 minutes (48 hours) to 10080 minutes (7 days), set by provider configuration
 // with a hard ceiling of 43200 minutes (30 days, max_total_hold_config_ceiling_minutes); the per-call window does not change, the cut
-// does not change, and a release at the total carries its own (provider-internal) release reason.
+// does not change. The dedicated cap-release event carries the reason for M3-owned allocations.
 const unlimitedExtension = /no limit on the number of extensions|no total ceiling|extended without limit|any number of extensions/;
 // The total counts from requested_at, never from the receipt of the extension call and never as requested_at plus the per-call window.
 const wrongTotalAnchor = /plus the maximum hold window|plus that window|extension_total_ceiling|48 hours after the extension|after its last extension|from the (?:last )?extension/;
@@ -713,6 +722,19 @@ const collapse = text => text.replace(/\s+/g, " ");
 const reserveBlock = extractMethodBlock(extractPathBlock(inventoryText, "/v1/inventory/allocations"), "post");
 const releaseBlock = extractMethodBlock(extractPathBlock(inventoryText, "/v1/inventory/allocations/release"), "post");
 
+// D-m12-151 / WP-NKB: reserve and read share carton eligibility while the public hold still uses the exact requested UOM.
+assert.match(collapse(reserveBlock), /For hộp \(D-m12-151\), use eligible loose boxes first.*opens only the whole eligible cartons needed in allocation order/);
+assert.match(collapse(reserveBlock), /authoritative packaging records.*the immutable boxes-per-carton factor applicable to the stock/);
+assert.match(collapse(reserveBlock), /Opening and holding commit together and roll back together/);
+assert.match(collapse(reserveBlock), /Other UOMs reserve only stock in that exact unit/);
+assert.ok(reserveBlock.includes(`externalValue: ../../${reserveRequestFiles[0]}`), "box reserve request example");
+assert.ok(extractInlineResponse(reserveBlock, "201").includes(`externalValue: ../../${reserveResponseFiles[0]}`), "box hold response example");
+assert.match(collapse(releaseBlock), /For a box hold filled from opened cartons, the released quantity becomes available in boxes/);
+for (const availabilityFile of ["openapi/ops-core/availability-sellable.v1.yaml", "openapi/business-platform/availability-consumer.v1.yaml"]) {
+  assert.match(collapse(read(availabilityFile)), /whole cartons eligible to open under the reserve rules.*immutable/, availabilityFile);
+}
+assert.match(collapse(extractPathBlock(inventoryText, "/v1/inventory/stock-balances")), /units recorded on each stock row/, "stock snapshot preserves recorded UOM");
+
 const reserve409 = collapse(extractInlineResponse(reserveBlock, "409"));
 assert.match(reserve409, /INSUFFICIENT_STOCK is one code for five causes/);
 assert.match(reserve409, /different warehouse, unit or quantity/);
@@ -743,7 +765,7 @@ for (const sentence of [
   /ALREADY_RESERVED when the existing hold is this principal's own: it creates nothing\. When that call carries an expires_at later than the current expiry of the hold's RESERVED lines, it extends them to it and the answer carries the new expires_at; an earlier or equal expires_at, or none, changes nothing, so a hold is never shortened\./,
   /Extensions are limited in total, not in number: each call, an extension included, is held to the maximum hold window counted from its own receipt, otherwise 422 VALIDATION_FAILED with details\[\]\.reason EXPIRES_AT_LIMIT_EXCEEDED and the hold stays as it was\./,
   /An extension never moves expires_at past the hold's requested_at plus the provider's maximum total hold \(7 days \(10080 minutes\) by default, set by provider configuration, never more than 30 days \(43200 minutes\)\): a later expires_at is cut to that moment and the 200 ALREADY_RESERVED answer carries the cut expires_at, so the consumer reads allocations\[\]\.expires_at of the answer; a hold already at that moment is not moved, and the expiry worker releases it there \(QT-CHUNG-016, D-m12-168\)\./,
-  /That release carries its own release reason \(total hold time reached\), distinct from a plain expiry at a per-call expires_at; the release reason is provider-internal, not a wire field, so the line still reads RELEASED\./,
+  /That release records the total-hold-cap reason separately from ordinary per-call expiry\. REST continues to report RELEASED\. The M3-only event ops-core\.inventory\.allocation-total-hold-cap-released\.v1 carries the reason once the cap expiry release actually commits\./,
   /A replay of the original key still returns the original answer, original expires_at included\./,
   /A hold already past its expires_at that the provider's expiry worker has not released yet is never extended or revived: the repeat call is 409 ALLOCATION_CONFLICT without details\./,
   /Once the worker released it, a reserve for the same source with a new key is a first reserve again and, when it holds, places a new hold with a new requested_at\./,
@@ -1034,7 +1056,7 @@ for (const sentence of [
   /max_total_hold_minutes is the total time one hold may live, counted from its requested_at \(the call that created it\), extensions included: an extension past it is cut to it, never refused for it \(QT-CHUNG-016\)\./,
   /Its current default is 10080 \(7 days, D-m12-168, 2026-12-02; QT-CHUNG-016 set 2880 = 48 hours on 2026-11-16\)\./,
   /max_total_hold_config_ceiling_minutes is the hard ceiling: the provider accepts the total between max_hold_window_minutes and 43200 \(30 days\) and refuses to start outside that range\./,
-  /A release because the total was reached carries its own release reason \(provider-internal\), distinct from a plain per-call expiry\./
+  /The expiry worker records the reason on release; the dedicated M3 cap-release event carries it after commit\./
 ]) {
   assert.match(collapse(limitsBlock.replace(/^\s*# ?/gm, "")), sentence, `x-provider-limits comment must say: ${sentence.source}`);
 }
@@ -1125,7 +1147,7 @@ for (const phrase of [
   "The total hold time was capped on 16/11/2026 (QT-CHUNG-016): before, extensions could keep a hold alive without end, holding stock that other orders need; now an extension never moves the `expires_at` of a RESERVED hold past its `requested_at` plus the maximum total hold (7 days by default), however many extensions it gets, and the expiry worker releases a hold cut to that moment within about a minute of it. A hold extended past that moment before this provider build, or before the total was configured lower, keeps its later `expires_at`, because a hold is never shortened; a CONFIRMED hold has no expiry and is not affected.",
   // D-m12-168: the new default, the hard ceiling, the unchanged window, and the release reason at the total.
   "The default total went from 48 hours to 7 days on 02/12/2026 (D-m12-168); it is set by provider configuration, with a hard ceiling of 30 days, and the hold window did not change.",
-  "A release because the total was reached carries its own release reason (total hold time reached), distinct from a plain expiry at a per-call `expires_at`; the release reason is provider-internal and not on the wire, so the line reads RELEASED either way.",
+  "The expiry worker records the reason of the actual release. REST still reads RELEASED. Section 4 defines the reason carried by the M3 cap-release event.",
   "The configured maximum total hold is never below the configured hold window and never above 30 days (43200 minutes, `max_total_hold_config_ceiling_minutes`)",
   "Never refused is not never cut: an extension past the hold's `requested_at` plus the maximum total hold is cut to that moment (section 2)",
   "The 7-day total is a current default as well, and the total hold time is not one of the guaranteed minimums",
@@ -1260,8 +1282,9 @@ assert.doesNotMatch(limitsSection, /a hold of up to 30 minutes is never refused/
   const extendRow = stateMachine.split("\n").find(line => line.startsWith("| RESERVED | RESERVED |"));
   assert.ok(extendRow, "state machine: RESERVED -> RESERVED (extension) row");
   assert.match(extendRow, /Only `expires_at` moves, and only later: never shortened\. Extensions are limited in total, not in number: `expires_at` never moves past the line's `requested_at` plus the provider's maximum total hold \(7 days \(10080 minutes\) by default, set by provider configuration, never more than 30 days \(43200 minutes\)\), and a later value is cut to that moment \(`200` `ALREADY_RESERVED` with the cut value; QT-CHUNG-016, 2026-11-16; D-m12-168, 2026-12-02\)\. Each call is held to the maximum hold window counted from its receipt, otherwise `422` `EXPIRES_AT_LIMIT_EXCEEDED` and nothing changes\. A line already past its `expires_at` is never extended or revived \(`409` `ALLOCATION_CONFLICT`, no `details`\); once it is released, a new reserve places a new hold with a new `requested_at`\./, "state machine: extension guard");
-  assert.match(collapse(stateMachine), /The expiry worker releases a RESERVED line at its `expires_at`, and an extension never moves that past the line's `requested_at` plus the provider's maximum total hold \(7 days by default, QT-CHUNG-016, D-m12-168\)\. A line cut to that moment is released there, within about a minute \(the worker sweeps every minute\)\. A line extended past that moment before this provider build, or before the total was configured lower, keeps its later `expires_at`, because a hold is never shortened\. A CONFIRMED line has no expiry and is not affected\. A release at the total carries its own release reason \(total hold time reached\), distinct from a plain expiry at a per-call `expires_at`; the reason is provider-internal, so the line reads RELEASED either way\./, "state machine notes: the total hold time ends in an expiry release with its own reason, relative to the code (never shortened)");
-  assert.match(stateMachine, /\| Provider expiry worker \| `expires_at` has passed\. The reason is recorded internally; the status alone reads RELEASED\. A release because the maximum total hold was reached has its own reason, distinct from a plain per-call expiry \(D-m12-168\)\. \|/, "state machine: the expiry release row names the reason of a release at the total");
+  assert.match(collapse(stateMachine), /The expiry worker releases a RESERVED line at its `expires_at`, and an extension never moves that past the line's `requested_at` plus the provider's maximum total hold \(7 days by default, QT-CHUNG-016, D-m12-168\)\. A line cut to that moment is released there, within about a minute \(the worker sweeps every minute\)\. A line extended past that moment before this provider build, or before the total was configured lower, keeps its later `expires_at`, because a hold is never shortened\. A CONFIRMED line has no expiry and is not affected\./, "state machine notes: the total hold time ends in an expiry release and existing holds are never shortened");
+  assert.match(collapse(stateMachine), /For M3 allocations released at the applied cap, the dedicated event carries `ALLOCATION_TOTAL_HOLD_CAP_REACHED` and REST reads RELEASED\./);
+  assert.match(stateMachine, /\| Provider expiry worker \| `expires_at` has passed\. REST reads RELEASED\. An M3-owned allocation actually released at its applied total hold cap emits `ops-core\.inventory\.allocation-total-hold-cap-released\.v1` after commit\. \|/, "state machine: the cap-release signal follows the committed expiry transition");
   assert.doesNotMatch(collapse(stateMachine), /A line still RESERVED at that moment is released/, "state machine notes: no absolute release at the total (verifier round 2)");
 
   assert.match(collapse(errorCatalog), /or a repeat call with a new key for the same source and scope finds the hold of this principal past its expires_at and not yet released by the expiry worker \(an expired hold is never extended or revived; wait about a minute and reserve with a new key\)/, "error catalog: the expired-hold cause");
@@ -1331,4 +1354,4 @@ assert.doesNotMatch(limitsSection, /a hold of up to 30 minutes is never refused/
   }
 }
 
-console.log(`X03B allocation write-surface contract PASS: ${operations.length}/2 operations, ${reserveResponseFiles.length + releaseResponseFiles.length} response payloads, ${releaseErrorCases.length} release error envelopes, ${vectors.length} UUIDv5 vectors, 13 webhook event types, and negative tamper checks.`);
+console.log(`X03B allocation write-surface contract PASS: ${operations.length}/2 operations, ${reserveResponseFiles.length + releaseResponseFiles.length} response payloads, ${releaseErrorCases.length} release error envelopes, ${vectors.length} UUIDv5 vectors, 14 webhook event types, carton example and negative tamper checks.`);

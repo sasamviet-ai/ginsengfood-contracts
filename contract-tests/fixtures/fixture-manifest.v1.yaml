@@ -28,6 +28,14 @@ source_documents:
   - docs/documents/4. phase/phase-8/08-GIÁM SÁT QUẢN TRỊ BẰNG CHỨNG KIỂM TOÁN VÀ RIÊNG TƯ.md
   - docs/documents/4. phase/phase-8/09-MA TRẬN KIỂM THỬ KHÓI VÀ CỔNG PHÁT HÀNH.md
 fixtures:
+  - file: allocation-total-hold-cap-released.v1.fixture.json
+    contract_area: inventory
+    provider: ops-core
+    consumers:
+      - business-platform
+    source_example: ../../examples/events/allocation-total-hold-cap-released.v1.example.json
+    validates_against:
+      - ../../events/ops-core/inventory/allocation-total-hold-cap-released.v1.json
   - file: availability-check.v1.fixture.json
     contract_area: availability
     provider: ops-core

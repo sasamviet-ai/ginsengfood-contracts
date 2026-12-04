@@ -68,6 +68,10 @@ function validateSchema(schema, value, schemaFile, location = "$") {
     const length = [...value].length;
     if (schema.minLength !== undefined) assert.ok(length >= schema.minLength, `${location} minLength`);
     if (schema.maxLength !== undefined) assert.ok(length <= schema.maxLength, `${location} maxLength ${schema.maxLength}, got ${length}`);
+    if (schema.pattern) assert.match(value, new RegExp(schema.pattern), `${location} pattern`);
+    if (schema.format === "uuid") {
+      assert.match(value, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, `${location} uuid`);
+    }
     if (schema.format === "date-time") assert.ok(value.includes("T") && Number.isFinite(Date.parse(value)), `${location} date-time`);
   }
   if (Array.isArray(value) && schema.items) {
@@ -247,7 +251,7 @@ assert.deepEqual(
 );
 
 const inventoryRows = tableRows(section(security, 8)).filter(row => row[0].startsWith("`ops-core.inventory."));
-assert.equal(inventoryRows.length, 3, "three inventory events are listed");
+assert.equal(inventoryRows.length, 4, "four inventory payload profiles are listed");
 const documented = Object.fromEntries(inventoryRows.map(row => [row[0].replaceAll("`", ""), row]));
 const keysOf = cell => backticked(cell).filter(token => /^[a-z_]+$/.test(token));
 const availableKeys = keysOf(documented["ops-core.inventory.inventory-available-changed.v1"][1]);
@@ -277,6 +281,59 @@ assert.deepEqual(
 const statusValues = read("enums/ops/stock-alert-status.yaml");
 for (const status of ["STOCK_YELLOW_ALERT", "STOCK_RED_ALERT"]) assert.ok(statusValues.includes(`value: ${status}`), `${status} is a published status`);
 assert.deepEqual(backticked(section(security, 8).match(/Never sent on a webhook[^\n]*/)[0]).filter(token => /^[a-z_]+$/.test(token)).sort(), [...neverSent].sort(), "never-sent list in the prose");
+
+// WP-NKB: the allocation signal has a closed M3 payload and one route on the existing webhook.
+const capReleaseType = "ops-core.inventory.allocation-total-hold-cap-released.v1";
+const capReleaseEvent = "events/ops-core/inventory/allocation-total-hold-cap-released.v1.json";
+const capReleaseFixture = parseJson("contract-tests/fixtures/allocation-total-hold-cap-released.v1.fixture.json");
+const capReleaseExample = parseJson("examples/events/allocation-total-hold-cap-released.v1.example.json");
+const capReleaseData = parseJson(capReleaseEvent).properties.data;
+const capReleaseKeys = ["allocation_id", "source_object_id", "source_object_type", "reason_code", "released_at"].sort();
+
+const routedRows = tableRows(section(transport, 5)).filter(row => row[2]?.startsWith("`events/"));
+assert.equal(routedRows.length, 14, "14 events on the webhook route");
+assert.equal(new Set(routedRows.map(row => row[1])).size, 14, "route types are unique");
+assert.deepEqual(routedRows.find(row => row[1] === `\`${capReleaseType}\``), ["Inventory", `\`${capReleaseType}\``, `\`${capReleaseEvent}\``]);
+assert.deepEqual(keysOf(documented[capReleaseType][1]).sort(), capReleaseKeys, "documented cap-release payload");
+assert.equal(capReleaseData.additionalProperties, false);
+assert.deepEqual(Object.keys(capReleaseData.properties).sort(), capReleaseKeys);
+assert.deepEqual([...capReleaseData.required].sort(), capReleaseKeys);
+assert.deepEqual(capReleaseFixture, capReleaseExample);
+validateEvent(capReleaseEvent, capReleaseFixture);
+validateEvent(capReleaseEvent, {
+  ...capReleaseFixture, data: { ...capReleaseFixture.data, source_object_type: "EXTERNAL_ORDER" },
+});
+for (const invalidType of ["SHIPMENT_REFERENCE", "INTERNAL_ORDER_ITEM"]) {
+  rejects("non-M3 source type", () => validateEvent(capReleaseEvent, {
+    ...capReleaseFixture, data: { ...capReleaseFixture.data, source_object_type: invalidType },
+  }), /source_object_type.*enum/);
+}
+for (const key of capReleaseKeys) {
+  const missing = clone(capReleaseFixture);
+  delete missing.data[key];
+  rejects(`missing ${key}`, () => validateEvent(capReleaseEvent, missing), /required/);
+}
+for (const [key, value, error] of [
+  ["allocation_id", "123", /uuid/],
+  ["source_object_id", "order-item:1", /uuid/],
+  ["reason_code", "ALLOCATION_EXPIRED", /const/],
+  ["released_at", "tomorrow", /date-time/],
+]) {
+  rejects(`invalid ${key}`, () => validateEvent(capReleaseEvent, {
+    ...capReleaseFixture, data: { ...capReleaseFixture.data, [key]: value },
+  }), error);
+}
+for (const key of ["actor_user_id", "customer_email", "lot_id", "source_object_no", "requested_quantity"]) {
+  rejects(`unlisted ${key}`, () => validateEvent(capReleaseEvent, {
+    ...capReleaseFixture, data: { ...capReleaseFixture.data, [key]: "omit" },
+  }), /not whitelisted/);
+}
+rejects("non-UUID event id", () => validateEvent(capReleaseEvent, { ...capReleaseFixture, eventId: "unknown" }), /pattern|uuid/);
+for (const asyncapiFile of ["asyncapi/ops-core-events.v1.yaml", "asyncapi/integration-events.v1.yaml"]) {
+  const definition = read(asyncapiFile);
+  assert.ok(definition.includes(`  ${capReleaseType}:`), `${asyncapiFile} lists the event channel`);
+  assert.ok(definition.includes(`$ref: ../${capReleaseEvent}`), `${asyncapiFile} references the event schema`);
+}
 
 for (const [eventFile, expectedRequired] of [
   ["events/ops-core/inventory/stock-below-threshold.v1.json", ["stock_alert_id", "sku_id", "warehouse_id", "status", "available_stock"]],
@@ -395,14 +452,14 @@ for (const token of ["docs/webhook-security.md", "stock-alert-webhook.schema.jso
   for (const phrase of [
     "once the signature has passed, answer `2xx`, ignore the event and raise an alert on your side",
     "missing or does not look like `ops-core.<group>.<name>.v<N>`",
-    "the provider only signs and sends the 13 `eventType` values of `docs/webhook-transport.md`",
+    "the provider only signs and sends the 14 `eventType` values of `docs/webhook-transport.md`",
     "a provider defect",
     "a `400` for an unexpected `eventType` falls in this row",
     "dead-letter that delivery at once"
   ]) {
     assert.ok(security.includes(phrase), `docs/webhook-security.md must say: ${phrase}`);
   }
-  assert.ok(read("docs/webhook-transport.md").replace(/\s+/g, " ").includes("or a body whose `eventType` is missing or malformed (a signed body that is not one of the 13 types is a provider defect: answer `2xx`, alert, see `webhook-security.md` section 5)"), "docs/webhook-transport.md points to the rule");
+  assert.ok(read("docs/webhook-transport.md").replace(/\s+/g, " ").includes("or a body whose `eventType` is missing or malformed (a signed body that is not one of the 14 types is a provider defect: answer `2xx`, alert, see `webhook-security.md` section 5)"), "docs/webhook-transport.md points to the rule");
 }
 
-console.log("Webhook security profile contract PASS: 6 headers, signature vector, key-version grammar, answers table, 3 inventory events, 7 never-sent fields with tamper cases, 3 sale-lock reason caps.");
+console.log("Webhook security profile contract PASS: 6 headers, signature vector, key-version grammar, answers table, 14 routes, 4 inventory payload profiles, cap-release fixture and tamper cases, 7 never-sent fields, 3 sale-lock reason caps.");

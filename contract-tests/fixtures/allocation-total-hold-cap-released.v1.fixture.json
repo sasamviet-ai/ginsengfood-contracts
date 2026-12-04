@@ -1,0 +1,15 @@
+{
+  "eventId": "05000000-0000-4000-8000-000000000001",
+  "eventType": "ops-core.inventory.allocation-total-hold-cap-released.v1",
+  "eventVersion": "1.0",
+  "occurredAt": "2026-12-04T08:15:03Z",
+  "source": "ops-core",
+  "correlationId": "corr-allocation-total-hold-cap-released",
+  "data": {
+    "allocation_id": "14000000-0000-4000-8000-000000000001",
+    "source_object_type": "EXTERNAL_ORDER_ITEM",
+    "source_object_id": "39070d13-8ab5-5bc6-8f86-69cd65695c47",
+    "reason_code": "ALLOCATION_TOTAL_HOLD_CAP_REACHED",
+    "released_at": "2026-12-04T08:15:03Z"
+  }
+}

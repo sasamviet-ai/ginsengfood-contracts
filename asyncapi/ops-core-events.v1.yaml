@@ -51,6 +51,14 @@ channels:
       operationId: inventoryAvailableChangedV1
       message:
         $ref: '#/components/messages/inventoryAvailableChangedV1Message'
+  ops-core.inventory.allocation-total-hold-cap-released.v1:
+    description: Signals a committed expiry release of one M3-owned allocation at
+      its applied total hold cap. M3 re-reads the source allocations.
+    publish:
+      summary: ops-core publishes allocation-total-hold-cap-released.v1.
+      operationId: allocationTotalHoldCapReleasedV1
+      message:
+        $ref: '#/components/messages/allocationTotalHoldCapReleasedV1Message'
   ops-core.inventory.stock-below-threshold.v1:
     description: Published when stock crosses a warning threshold. Stock alert is
       a signal and must not create Production Order directly.
@@ -191,6 +199,13 @@ components:
       contentType: application/json
       payload:
         $ref: ../events/ops-core/inventory/inventory-available-changed.v1.json
+    allocationTotalHoldCapReleasedV1Message:
+      name: allocation-total-hold-cap-released.v1
+      title: Allocation Total Hold Cap Released Event v1
+      summary: Signals one committed cap expiry release for an M3 order source.
+      contentType: application/json
+      payload:
+        $ref: ../events/ops-core/inventory/allocation-total-hold-cap-released.v1.json
     stockBelowThresholdV1Message:
       name: stock-below-threshold.v1
       title: Stock Below Threshold Event v1

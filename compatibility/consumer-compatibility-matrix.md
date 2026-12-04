@@ -19,10 +19,13 @@ The row above says business-platform must not mutate inventory truth. There is e
 
 - `reserveInventoryAllocationV1` (`POST /v1/inventory/allocations`, OWNER-DIRECTIVE-2026-09-05-EXT-ALLOC-RESERVE) places a hold on stock.
 - `releaseInventoryAllocationV1` (`POST /v1/inventory/allocations/release`, OD-M3-REPLY-01, owner decision 2B of 2026-10-08) ends a RESERVED hold that the same service principal created. It reuses `INVENTORY_ALLOCATION_CREATE`; the warehouse permission `INVENTORY_ALLOCATION_RELEASE` is never granted to a consumer.
-- Neither command writes an inventory ledger entry or moves goods. Stock on hand, batch, recall and sale-lock truth stay with ops-core; a hold only moves quantity between `available` and `reserved`, and it ends by release or expiry.
+- The commands accept an exact UOM and keep the same request and response shapes. For `hộp`, ops-core can fill a shortage after using eligible loose boxes by opening the whole eligible cartons needed. Ops-core owns the carton-to-box ledger entries and records them in the hold transaction using the captured packaging records for the lot. The stock-balance snapshot carries each row's recorded unit.
+- A release moves the reserved quantity back to available stock in the held unit, including boxes from opened cartons. Ledger, batch, recall and sale-lock truth stay with ops-core.
 - Confirming (`CONFIRMED`) and issuing (`ISSUED`) belong to the warehouse; a consumer cannot drive them and cannot release a line in those states.
 
 The `ISSUED` status and the release command are classified "additive, coordinated" in `CHANGELOG.md`: non-breaking only because consumers must tolerate unknown enum values, and the business-platform owner reviews before the provider enables them on a shared environment.
+
+The additive `ops-core.inventory.allocation-total-hold-cap-released.v1` signal identifies a committed cap expiry release of one M3-owned allocation. M3 deduplicates using `eventId` and re-reads by source before updating the affected order line. REST continues to report `RELEASED`; the event carries the reason for its allocation. The provider and M3 verify the contract together before enabling this route.
 
 ## Compatibility Notes
 

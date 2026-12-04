@@ -15,7 +15,7 @@ All current event payload examples and payload schemas use `eventVersion: "1.0"`
 | Producer | Group | Version | Compatibility notes |
 | --- | --- | --- | --- |
 | ops-core | product | 1.0 | Activation/suspension events do not imply sellable stock. |
-| ops-core | inventory | 1.0 | Inventory availability changes derive from operational checkpoints and ledger. |
+| ops-core | inventory | 1.0 | Inventory availability changes derive from operational checkpoints and ledger. The additive `ops-core.inventory.allocation-total-hold-cap-released.v1` event signals a committed M3 cap expiry release. M3 deduplicates delivery by `eventId` and re-reads allocations for the affected source. |
 | ops-core | sellable | 1.0 | Sellable changes must expose enough block reasons for business-platform suppression. |
 | ops-core | recall | 1.0 | Sale lock and stop-sale events must be enough to block quote/order/AI/CRM/Ads/Live. |
 | ops-core | misa | 1.0 | MISA sync events must not rewrite operational truth. |
