@@ -135,6 +135,12 @@ channels:
       operationId: dealerOrderDemandCreatedV1
       message:
         $ref: '#/components/messages/dealerOrderDemandCreatedV1Message'
+  business-platform.demand.dealer-order-demand-revision.v1:
+    description: Full confirmed distributor or export order revision for ops-core planning review.
+    publish:
+      operationId: dealerOrderDemandRevisionV1
+      message:
+        $ref: '#/components/messages/dealerOrderDemandRevisionV1Message'
   business-platform.ads.verified-revenue-created.v1:
     description: Published only by business-platform/commerce when revenue is verified.
       Ops-core must not emit VerifiedRevenueCreated, and Ads must not use quote/cart/draft/unpaid/pending
@@ -351,6 +357,12 @@ components:
       contentType: application/json
       payload:
         $ref: ../events/business-platform/demand/dealer-order-demand-created.v1.json
+    dealerOrderDemandRevisionV1Message:
+      name: dealer-order-demand-revision.v1
+      title: Dealer Order Demand Revision Event v1
+      contentType: application/json
+      payload:
+        $ref: ../events/business-platform/demand/dealer-order-demand-revision.v1.json
     verifiedRevenueCreatedV1Message:
       name: verified-revenue-created.v1
       title: Verified Revenue Created Event v1

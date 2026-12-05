@@ -7,6 +7,52 @@ servers:
   - url: https://api.example.local
     description: Placeholder only.
 paths:
+  /v1/demand-events/inbox:
+    post:
+      summary: Receive a distributor or export order revision for planning
+      description: Stores the complete confirmed order revision in the inbox. Processing and planning approval follow independently.
+      operationId: receiveDealerOrderDemandRevisionV1
+      tags: [demand-mrp]
+      security:
+        - DealerDemandServiceBearer: []
+      x-auth-class: SERVICE_BEARER
+      x-audience: ginsengfood-ops-core-external-dealer-demand-v1
+      x-permission: DEMAND_EVENT_INGEST
+      x-rate-limit-policy: ExternalAllocationWrite
+      parameters:
+        - name: X-Idempotency-Key
+          in: header
+          required: true
+          description: Stable across transport retries for the same event.
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../../events/business-platform/demand/dealer-order-demand-revision.v1.json"
+      responses:
+        "200":
+          description: The same event was already received.
+          headers:
+            X-Idempotency-Replay: { schema: { type: string, const: "true" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DealerDemandInboxReceipt" }
+        "201":
+          description: The event was received for processing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DealerDemandInboxReceipt" }
+        "202": { description: A request with this key is still in progress. Retry with the same key. }
+        "400": { $ref: "#/components/responses/DealerDemandInboxError" }
+        "401": { $ref: "#/components/responses/DealerDemandInboxError" }
+        "403": { $ref: "#/components/responses/DealerDemandInboxError" }
+        "409": { $ref: "#/components/responses/DealerDemandInboxError" }
+        "415": { description: Unsupported request media type. }
+        "422": { $ref: "#/components/responses/DealerDemandInboxError" }
+        "429": { description: Rate limited. Retry after the Retry-After header. }
+        "500": { $ref: "#/components/responses/DealerDemandInboxError" }
   /v1/demands:
     get:
       summary: List production demands
@@ -128,7 +174,30 @@ paths:
         "422": { $ref: "#/components/responses/UnprocessableEntity" }
         "500": { $ref: "#/components/responses/InternalServerError" }
 components:
+  securitySchemes:
+    DealerDemandServiceBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
+    DealerDemandInboxReceipt:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [demandEventInboxId, businessPlatformEventId, eventType, eventVersion, processingStatus, receivedAt]
+          properties:
+            demandEventInboxId: { type: string, format: uuid }
+            businessPlatformEventId: { type: string }
+            eventType: { type: string, const: business-platform.demand.dealer-order-demand-revision.v1 }
+            eventVersion: { type: string, const: "1.0" }
+            processingStatus: { type: string }
+            receivedAt: { type: string, format: date-time }
+        meta:
+          type: object
+          properties:
+            correlationId: { type: [string, 'null'] }
     ErrorEnvelope:
       allOf:
         - $ref: "../../schemas/common/envelope.schema.json"
@@ -137,6 +206,29 @@ components:
             error:
               $ref: "../../schemas/common/error.schema.json"
   responses:
+    DealerDemandInboxError:
+      description: Request rejected with an Ops Core error code.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  correlationId: { type: [string, 'null'] }
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      required: [field, issue]
+                      properties:
+                        field: { type: string }
+                        issue: { type: string }
     BadRequest: { description: Bad request., content: { application/json: { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } }
     Unauthorized: { description: Authentication required., content: { application/json: { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } }
     Forbidden: { description: Permission denied., content: { application/json: { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } }

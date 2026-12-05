@@ -27,5 +27,6 @@ Ops-core consume boundary events:
 | `SalesDemandCreated` | `demand/sales-demand-created.v1.json` | Demand Board input only. |
 | `CampaignDemandForecasted` | `demand/campaign-demand-forecasted.v1.json` | Forecast input for Demand/MRP only. |
 | `DealerOrderDemandCreated` | `demand/dealer-order-demand-created.v1.json` | Dealer demand input only. |
+| `DealerOrderDemandRevision` | `demand/dealer-order-demand-revision.v1.json` | Confirmed distributor or export order lines, need dates and cancellation history for planning review. |
 
 Ops-core không sở hữu customer, CRM, quote/cart/order final commerce, payment, shipping, ads, AI advisor, customer memory hoặc member/diamond benefit. Nếu cần liên kết, ops-core chỉ lưu reference key như `order_id`, `order_item_id`, `customer_id`, `shipment_id`.

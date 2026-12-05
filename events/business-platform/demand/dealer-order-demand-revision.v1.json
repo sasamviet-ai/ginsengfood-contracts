@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/business-platform/demand/dealer-order-demand-revision.v1.json",
+  "title": "Dealer Order Demand Revision Event v1",
+  "description": "Full snapshot of the confirmed distributor or export order for planning review. Each higher order revision includes every prior line, including cancelled lines. A repeated revision with the same facts is a replay. An older revision cannot supersede a newer one. This event does not authorize purchasing or production.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "eventVersion", "occurredAt", "source", "correlationId", "data"],
+  "properties": {
+    "eventId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "eventType": { "type": "string", "const": "business-platform.demand.dealer-order-demand-revision.v1" },
+    "eventVersion": { "type": "string", "const": "1.0" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "source": { "type": "string", "const": "business-platform" },
+    "correlationId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "causationId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 220 },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order_id", "order_code", "order_kind", "order_revision", "lines"],
+      "properties": {
+        "order_id": { "$ref": "#/$defs/stable_id" },
+        "order_code": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "order_kind": { "type": "string", "enum": ["DISTRIBUTOR", "EXPORT"] },
+        "order_revision": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/line" },
+          "description": "Each line_id occurs once. Continue to include cancellations with their last confirmed facts."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stable_id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line_id", "sku_code", "trade_item_code", "uom_code", "quantity", "boxes_per_unit", "need_date", "status"],
+      "properties": {
+        "line_id": { "$ref": "#/$defs/stable_id" },
+        "sku_code": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "trade_item_code": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "uom_code": { "type": "string", "minLength": 1, "maxLength": 20, "description": "Canonical trade item UOM in M1–M2." },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "boxes_per_unit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000,
+          "description": "Confirmed packing conversion. One for BOX, or the approved number of boxes for CARTON. The recipient checks this value against the trade item."
+        },
+        "need_date": { "type": "string", "format": "date", "description": "Required calendar date in Vietnam, independent of event timestamp." },
+        "status": { "type": "string", "enum": ["CONFIRMED", "CANCELLED"] }
+      }
+    }
+  }
+}
