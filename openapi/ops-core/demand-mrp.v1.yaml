@@ -18,6 +18,7 @@ paths:
       x-auth-class: SERVICE_BEARER
       x-audience: ginsengfood-ops-core-external-dealer-demand-v1
       x-permission: DEMAND_EVENT_INGEST
+      x-permission-scope: SERVICE
       x-rate-limit-policy: ExternalAllocationWrite
       parameters:
         - name: X-Idempotency-Key
