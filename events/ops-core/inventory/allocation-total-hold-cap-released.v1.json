@@ -3,7 +3,7 @@
   "$id": "events/ops-core/inventory/allocation-total-hold-cap-released.v1.json",
   "title": "Allocation Total Hold Cap Released Event v1",
   "description": "One signal per M3-owned allocation actually released by the expiry worker at its applied total hold cap. Published after the release commits. Re-read the source allocations before deciding the state of an order line.",
-  "$comment": "WP-NKB, QT-CHUNG-016, D-m12-168. Ordinary expiry, manual release, and consumer self-release do not emit this event.",
+  "$comment": "WP-NKB, QT-CHUNG-016, D-m12-168, D-m12-202. Ordinary expiry, manual release, and consumer self-release do not emit this event.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

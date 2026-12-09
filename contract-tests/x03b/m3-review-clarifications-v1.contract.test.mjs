@@ -135,7 +135,10 @@ const skuSchema = json("schemas/product/sku.schema.json");
     "different vocabularies",
     "Both strings stay as they are",
     "never normalise one into the other",
-    "no change of value"
+    "no change of value",
+    // WP-HD48: the combo bag is a ledger-only item_type, sent only after the consumer confirms its parser.
+    "The inventory ledger alone can also carry `FINISHED_GOODS_COMBO_BAG`",
+    "only after the consumer confirms its parser accepts the value"
   ]);
 }
 

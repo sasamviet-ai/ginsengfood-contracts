@@ -9,7 +9,7 @@
     "ledger_entry_id": { "type": "string", "format": "uuid" },
     "append_only": { "type": "boolean", "const": true },
     "movement_type": { "type": "string", "minLength": 1 },
-    "item_type": { "type": "string", "enum": ["MATERIAL", "PACKAGING", "FINISHED_GOOD"] },
+    "item_type": { "type": "string", "enum": ["MATERIAL", "PACKAGING", "FINISHED_GOOD", "FINISHED_GOODS_COMBO_BAG"], "description": "FINISHED_GOODS_COMBO_BAG (a finished-goods combo bag, unit túi) exists in the ledger only, never in stock balances or allocations. The provider sends rows of this type only after the consumer confirms its parser accepts the value, and filters them out until then (docs/m3-allocation-integration-notes.md section 9)." },
     "sku_id": { "type": "string", "format": "uuid" },
     "material_id": { "type": "string", "format": "uuid" },
     "batch_id": { "type": "string", "format": "uuid" },

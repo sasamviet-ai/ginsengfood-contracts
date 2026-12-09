@@ -488,6 +488,26 @@ for (const [field, value] of [
 }
 validateSchema(warehouseDomainSchema.schema, { warehouse_id: "40000000-0000-4000-8000-000000000001", warehouse_type: "RAW_MATERIAL", status: "INACTIVE" }, warehouseDomainSchema.file);
 
+// WP-HD48: the combo bag (FINISHED_GOODS_COMBO_BAG, unit túi) is an item_type of the inventory ledger only; stock balances and
+// allocations keep their enums, and the provider sends it only after the consumer confirms its parser (ledger item_type description).
+{
+  const ledgerSchema = loadSchema("schemas/ops/x03b/external-inventory-ledger-entry.schema.json");
+  assert.deepEqual(ledgerSchema.schema.properties.item_type.enum, ["MATERIAL", "PACKAGING", "FINISHED_GOOD", "FINISHED_GOODS_COMBO_BAG"]);
+  assert.match(ledgerSchema.schema.properties.item_type.description, /only after the consumer confirms its parser accepts the value, and filters them out until then/);
+  const comboBagEntry = { ...parseJson("examples/api/x03b/inventory-ledger.response.json").data[0], item_type: "FINISHED_GOODS_COMBO_BAG", quantity_delta: { value: "12.000", unit: "túi" } };
+  validateSchema(ledgerSchema.schema, comboBagEntry, ledgerSchema.file);
+  assert.throws(() => validateSchema(ledgerSchema.schema, { ...comboBagEntry, item_type: "FINISHED_GOOD_COMBO_BAG" }, ledgerSchema.file), /enum/, "the ledger enum stays closed");
+  for (const [file, example] of [
+    ["schemas/ops/x03b/external-stock-balance.schema.json", "examples/api/x03b/stock-balances.response.json"],
+    ["schemas/ops/x03b/external-inventory-allocation.schema.json", "examples/api/x03b/inventory-allocations.response.json"]
+  ]) {
+    const { schema, file: schemaFile } = loadSchema(file);
+    const item = parseJson(example).data[0];
+    validateSchema(schema, item, schemaFile);
+    assert.throws(() => validateSchema(schema, { ...item, item_type: "FINISHED_GOODS_COMBO_BAG" }, schemaFile), /enum/, `${file}: FINISHED_GOODS_COMBO_BAG is ledger-only`);
+  }
+}
+
 // listSkusV1: a page boundary that falls inside a tie on updated_at, the empty answer, and order/manifest tampering.
 const skuListOperation = operations.find(operation => operation.operationId === "listSkusV1");
 const skuPageOne = parseJson("contract-tests/x03b/fixtures/skus.two-page.page-1.response.fixture.json");
