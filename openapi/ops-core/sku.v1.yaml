@@ -326,7 +326,7 @@ paths:
         the approved availability milestone: the Vietnam calendar day the goods are expected to be sellable (QC
         released and received into the finished-goods warehouse) and the expected number of boxes (owner rule QĐ-6,
         D-m12-213). Only approved data leaves ops-core: an order is listed once it is approved (APPROVED,
-        IN_PROGRESS, ON_HOLD, or COMPLETED / CLOSED whose goods are not yet received); DRAFT and OPEN orders, planned
+        IN_PROGRESS, ON_HOLD, or COMPLETED whose goods are not yet received); DRAFT and OPEN orders, planned
         dates of drafts, dates made up by AI, person names and order codes are never exposed. A milestone exists only
         when someone allowed to approve production orders has set it; milestone null means none is set yet, and then
         sales may report progress only, never a date.
@@ -337,7 +337,8 @@ paths:
         state: ON_TRACK when available_on is today or later in Vietnam and the goods are not received; LATE when
         available_on has passed and the goods are not received (the provider only reports it and never moves the
         date; make no new promise on that milestone until a new revision comes); RECEIVED when the goods are in the
-        finished-goods warehouse; CANCELLED when the order was cancelled. Cancelled and received orders stay listed
+        finished-goods warehouse; CANCELLED when the order was cancelled or closed without its goods received. Cancelled, closed and received orders
+        stay listed
         for the provider's visibility window (14 days by default) so customers already told can be told again.
 
         revision_no is 1 for the first milestone of an order; a value greater than 1 means the date or the quantity

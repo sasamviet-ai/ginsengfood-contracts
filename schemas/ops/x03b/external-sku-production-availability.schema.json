@@ -10,11 +10,11 @@
     "sku_id": { "type": "string", "minLength": 1 },
     "has_approved_order": {
       "type": "boolean",
-      "description": "True when at least one order of this SKU is active: APPROVED, IN_PROGRESS, ON_HOLD, or COMPLETED / CLOSED whose batch has no confirmed finished-goods warehouse receipt yet."
+      "description": "True when at least one order of this SKU is active: APPROVED, IN_PROGRESS, ON_HOLD, or COMPLETED whose batch has no confirmed finished-goods warehouse receipt yet. A CLOSED order is never active."
     },
     "orders": {
       "type": "array",
-      "description": "Active orders first, ordered by milestone.available_on ascending (orders without a milestone last), then approved_at ascending; after them the orders that ended (cancelled, or received into the finished-goods warehouse) within the provider's visibility window (production.availability_ended_visible_days, 14 days by default). Empty when the SKU has no approved order.",
+      "description": "Active orders first, ordered by milestone.available_on ascending (orders without a milestone last), then approved_at ascending; after them the orders that ended (cancelled, closed without their goods received, or received into the finished-goods warehouse) within the provider's visibility window (production.availability_ended_visible_days, 14 days by default). Empty when the SKU has no approved order.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -45,7 +45,7 @@
               "state": {
                 "type": "string",
                 "enum": ["ON_TRACK", "LATE", "RECEIVED", "CANCELLED"],
-                "description": "ON_TRACK: available_on is today or later (Vietnam) and the goods are not received. LATE: available_on is before today (Vietnam) and the goods are not received; make no new promise on it until a new revision comes. RECEIVED: the finished-goods receipt is confirmed. CANCELLED: the order was cancelled and the milestone no longer holds."
+                "description": "ON_TRACK: available_on is today or later (Vietnam) and the goods are not received. LATE: available_on is before today (Vietnam) and the goods are not received; make no new promise on it until a new revision comes. RECEIVED: the finished-goods receipt is confirmed. CANCELLED: the order was cancelled, or closed without its goods received, and the milestone no longer holds."
               },
               "set_at": { "type": "string", "format": "date-time", "pattern": "Z$" }
             }
