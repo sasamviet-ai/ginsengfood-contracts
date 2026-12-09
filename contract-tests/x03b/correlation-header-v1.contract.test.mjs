@@ -17,7 +17,7 @@ const HEADER_LINE = 'X-Correlation-Id: { $ref: "#/components/headers/Correlation
 const x04dText = readText("contract-tests/x04d/external-runtime-v1-security.contract.test.mjs");
 const x04dServiceOperations = [...x04dText.matchAll(/\{ file: "([^"]+)", operationId: "([^"]+)", authClass: "SERVICE_BEARER"/g)]
   .map(match => ({ file: `openapi/ops-core/${match[1]}`, operationId: match[2] }));
-// The X04D inventory (17 service-bearer rows) does not list the snapshot reads; they are service-bearer operations all the same.
+// The X04D inventory (18 service-bearer rows) does not list the snapshot reads; they are service-bearer operations all the same.
 const snapshotReads = [
   ["inventory.v1.yaml", ["listStockBalancesV1", "listInventoryLedgerV1", "listStockAlertsV1", "listInventoryAllocationsV1"]],
   ["warehouse.v1.yaml", ["listWarehousesV1", "listWarehouseLocationsV1", "listWarehouseReceiptsV1"]],
@@ -93,10 +93,10 @@ function assertOperation(operation, textOverride) {
   }
 }
 
-// 1. Coverage: all 25 service-bearer operations of the X04D inventory plus the token endpoint, and nothing dropped silently.
-assert.equal(x04dServiceOperations.length, 17, "the X04D inventory has 17 service-bearer rows");
-assert.equal(serviceOperations.length, 25, "17 X04D rows + 8 snapshot reads = 25 service-bearer operations");
-assert.equal(new Set(operations.map(operation => operation.operationId)).size, 26);
+// 1. Coverage: all 26 service-bearer operations of the X04D inventory plus the token endpoint, and nothing dropped silently.
+assert.equal(x04dServiceOperations.length, 18, "the X04D inventory has 18 service-bearer rows");
+assert.equal(serviceOperations.length, 26, "18 X04D rows + 8 snapshot reads = 26 service-bearer operations");
+assert.equal(new Set(operations.map(operation => operation.operationId)).size, 27);
 for (const operation of operations) assertOperation(operation);
 
 // 2. The pattern is the one of the written rule, identically in every file that declares it.
@@ -106,7 +106,7 @@ for (const file of new Set(operations.map(operation => operation.file))) {
   assert.equal(readText(file).split(`pattern: "${PATTERN}"`).length - 1 >= 1, true, `${file} declares the pattern`);
 }
 
-// 3. The operator operations and the other files keep their shape: nothing outside the 26 was touched by accident.
+// 3. The operator operations and the other files keep their shape: nothing outside the 27 was touched by accident.
 for (const [file, operationId] of [["openapi/ops-core/misa-handoff.v1.yaml", "createMisaHandoffV1"], ["openapi/ops-core/recall-sale-lock.v1.yaml", "createRecallCaseV1"]]) {
   assert.doesNotMatch(operationBlock(readText(file), operationId), /CorrelationId/, `${operationId} is an operator operation and stays as it was`);
 }

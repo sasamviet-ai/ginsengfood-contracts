@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "v1",
+  "correlation": {
+    "correlationId": "corr-x03b-sku-production-availability"
+  },
+  "data": {
+    "sku_id": "20000000-0000-4000-8000-000000000001",
+    "has_approved_order": true,
+    "orders": [
+      {
+        "production_order_id": "70000000-0000-4000-8000-000000000001",
+        "order_status": "IN_PROGRESS",
+        "stage": "FREEZE_DRYING",
+        "approved_at": "2026-12-10T03:00:00Z",
+        "milestone": {
+          "available_on": "2026-12-16",
+          "quantity": 1200,
+          "uom_code": "hộp",
+          "revision_no": 2,
+          "state": "ON_TRACK",
+          "set_at": "2026-12-13T08:00:00Z"
+        },
+        "updated_at": "2026-12-13T08:00:00Z"
+      },
+      {
+        "production_order_id": "70000000-0000-4000-8000-000000000002",
+        "order_status": "APPROVED",
+        "stage": "NOT_STARTED",
+        "approved_at": "2026-12-12T02:00:00Z",
+        "milestone": null,
+        "updated_at": "2026-12-12T02:00:00Z"
+      },
+      {
+        "production_order_id": "70000000-0000-4000-8000-000000000003",
+        "order_status": "CANCELLED",
+        "stage": "CANCELLED",
+        "approved_at": "2026-12-05T03:00:00Z",
+        "milestone": {
+          "available_on": "2026-12-11",
+          "quantity": 800,
+          "uom_code": "hộp",
+          "revision_no": 1,
+          "state": "CANCELLED",
+          "set_at": "2026-12-05T04:00:00Z"
+        },
+        "updated_at": "2026-12-09T07:30:00Z"
+      }
+    ],
+    "resolved_at": "2026-12-13T09:00:00Z"
+  }
+}

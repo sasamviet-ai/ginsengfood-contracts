@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "external-sku-production-availability.schema.json",
+  "title": "External SKU production availability projection",
+  "description": "Read-only production view of one SKU for sales (M3, M4), owner rule QĐ-6 and D-m12-213: whether an approved production order exists, its stage, and the approved availability milestone. Only approved orders and approved milestones are exposed: no DRAFT or OPEN order, no planned date of a draft, no date made up by AI, no person name and no order code. Buying now is never decided from this object: it comes from the sellable / availability check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sku_id", "has_approved_order", "orders", "resolved_at"],
+  "properties": {
+    "sku_id": { "type": "string", "minLength": 1 },
+    "has_approved_order": {
+      "type": "boolean",
+      "description": "True when at least one order of this SKU is active: APPROVED, IN_PROGRESS, ON_HOLD, or COMPLETED / CLOSED whose batch has no confirmed finished-goods warehouse receipt yet."
+    },
+    "orders": {
+      "type": "array",
+      "description": "Active orders first, ordered by milestone.available_on ascending (orders without a milestone last), then approved_at ascending; after them the orders that ended (cancelled, or received into the finished-goods warehouse) within the provider's visibility window (production.availability_ended_visible_days, 14 days by default). Empty when the SKU has no approved order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["production_order_id", "order_status", "stage", "approved_at", "milestone", "updated_at"],
+        "properties": {
+          "production_order_id": { "type": "string", "format": "uuid", "description": "Opaque identifier of the production order; not an order code." },
+          "order_status": {
+            "type": "string",
+            "enum": ["APPROVED", "IN_PROGRESS", "ON_HOLD", "COMPLETED", "CLOSED", "CANCELLED"],
+            "description": "A CANCELLED order is listed only if it had been approved before it was cancelled."
+          },
+          "stage": {
+            "type": "string",
+            "enum": ["NOT_STARTED", "PREPROCESSING", "COOKING", "FREEZING", "FREEZE_DRYING", "PACKAGING", "QC_RELEASE", "FG_RECEIPT", "RECEIVED", "CANCELLED"],
+            "description": "Steps of the ops-core operations overview: NOT_STARTED (no batch yet), PREPROCESSING, COOKING, FREEZING, FREEZE_DRYING, PACKAGING, QC_RELEASE (waiting for QC release), FG_RECEIPT (waiting for the finished-goods receipt), RECEIVED (finished-goods receipt confirmed), CANCELLED (order cancelled)."
+          },
+          "approved_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
+          "milestone": {
+            "type": ["object", "null"],
+            "description": "Current approved availability milestone of the order (its highest revision), or null when none has been set yet. Without a milestone sales may report progress only, never a date.",
+            "additionalProperties": false,
+            "required": ["available_on", "quantity", "uom_code", "revision_no", "state", "set_at"],
+            "properties": {
+              "available_on": { "type": "string", "format": "date", "description": "Vietnam calendar day (Asia/Ho_Chi_Minh) the goods are expected to be sellable: QC released and received into the finished-goods warehouse." },
+              "quantity": { "type": "integer", "minimum": 1, "maximum": 1000000, "description": "Expected number of boxes." },
+              "uom_code": { "type": "string", "enum": ["hộp"] },
+              "revision_no": { "type": "integer", "minimum": 1, "description": "1 for the first milestone of the order; greater than 1 means the date or the quantity was changed and customers already told must be told again." },
+              "state": {
+                "type": "string",
+                "enum": ["ON_TRACK", "LATE", "RECEIVED", "CANCELLED"],
+                "description": "ON_TRACK: available_on is today or later (Vietnam) and the goods are not received. LATE: available_on is before today (Vietnam) and the goods are not received; make no new promise on it until a new revision comes. RECEIVED: the finished-goods receipt is confirmed. CANCELLED: the order was cancelled and the milestone no longer holds."
+              },
+              "set_at": { "type": "string", "format": "date-time", "pattern": "Z$" }
+            }
+          },
+          "updated_at": { "type": "string", "format": "date-time", "pattern": "Z$", "description": "Latest of approval, milestone set, stage change, cancellation and receipt." }
+        }
+      }
+    },
+    "resolved_at": { "type": "string", "format": "date-time", "pattern": "Z$", "description": "Provider time (UTC) at which this view was computed, truncated to the second." }
+  }
+}

@@ -318,6 +318,75 @@ paths:
         "422": { $ref: "#/components/responses/UnprocessableEntity" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalServerError" }
+  /v1/skus/{skuId}/production-availability:
+    get:
+      summary: Get SKU production availability
+      description: >-
+        Tells sales (M3, M4) whether ops-core has an approved production order for the SKU, how far it has got, and
+        the approved availability milestone: the Vietnam calendar day the goods are expected to be sellable (QC
+        released and received into the finished-goods warehouse) and the expected number of boxes (owner rule QĐ-6,
+        D-m12-213). Only approved data leaves ops-core: an order is listed once it is approved (APPROVED,
+        IN_PROGRESS, ON_HOLD, or COMPLETED / CLOSED whose goods are not yet received); DRAFT and OPEN orders, planned
+        dates of drafts, dates made up by AI, person names and order codes are never exposed. A milestone exists only
+        when someone allowed to approve production orders has set it; milestone null means none is set yet, and then
+        sales may report progress only, never a date.
+
+        has_approved_order is true when at least one listed order is active. Stage follows the steps of the ops-core
+        operations overview: NOT_STARTED (no batch yet), PREPROCESSING, COOKING, FREEZING, FREEZE_DRYING, PACKAGING,
+        QC_RELEASE, FG_RECEIPT, then RECEIVED once the finished-goods receipt is confirmed, or CANCELLED. Milestone
+        state: ON_TRACK when available_on is today or later in Vietnam and the goods are not received; LATE when
+        available_on has passed and the goods are not received (the provider only reports it and never moves the
+        date; make no new promise on that milestone until a new revision comes); RECEIVED when the goods are in the
+        finished-goods warehouse; CANCELLED when the order was cancelled. Cancelled and received orders stay listed
+        for the provider's visibility window (14 days by default) so customers already told can be told again.
+
+        revision_no is 1 for the first milestone of an order; a value greater than 1 means the date or the quantity
+        was changed and every customer already told must be notified again. A delivery promise or a pre-order link
+        is allowed only when milestone is not null and its state is ON_TRACK. "Buy now" must still come from the
+        sellable / availability check (checkAvailabilityV1), never from this read: a milestone is a forecast, not
+        stock. There is no event for this data: consumers poll this read. 404 when the SKU does not exist; a SKU
+        without an active order answers 200 with has_approved_order false, and orders then holds only the ended
+        orders still inside the window, or nothing.
+      operationId: getSkuProductionAvailabilityV1
+      tags: [sku]
+      security:
+        - ServiceBearer: []
+      x-auth-class: SERVICE_BEARER
+      x-audience: ginsengfood-ops-core-external-bulk-read-v1
+      x-token-use: service
+      x-permission: SKU_CATALOG_VIEW
+      x-permission-scope: SERVICE
+      x-rate-limit-policy: ExternalBulkRead
+      x-retry-policy: ExternalBulkReadRetry
+      x-idempotency-disposition: NOT_APPLICABLE_READ_ONLY
+      x-runtime-policy: "CURRENT_SOURCE_AUTH_AND_RATE_PARITY; FLEET_ENV_BINDING_REQUIRED"
+      x-owner-decision-ref: D-m12-213
+      parameters:
+        - $ref: "#/components/parameters/SkuId"
+        - $ref: "#/components/parameters/CorrelationId"
+      responses:
+        "200":
+          headers:
+            X-Correlation-Id: { $ref: "#/components/headers/CorrelationId" }
+          description: Production availability of the SKU wrapped in the common envelope.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "../../schemas/common/envelope.schema.json"
+                  - type: object
+                    required: [schemaVersion, correlation, data]
+                    properties:
+                      data:
+                        $ref: "../../schemas/ops/x03b/external-sku-production-availability.schema.json"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/UnprocessableEntity" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 components:
   headers:
     CorrelationId:

@@ -19,6 +19,8 @@ const operations = [
   { file: "sku.v1.yaml", operationId: "getSkuV1", authClass: "SERVICE_BEARER", audience: "ginsengfood-ops-core-external-bulk-read-v1", tokenUse: "service", permission: "SKU_CATALOG_VIEW", scope: "SERVICE", rate: "ExternalBulkRead", retry: "ExternalBulkReadRetry", idempotency: "NOT_APPLICABLE_READ_ONLY", runtime: "CURRENT_SOURCE_AUTH_AND_RATE_PARITY; FLEET_ENV_BINDING_REQUIRED", securityScheme: "ServiceBearer" },
   { file: "sku.v1.yaml", operationId: "getPublicSkuV1", authClass: "SERVICE_BEARER", audience: "ginsengfood-ops-core-external-bulk-read-v1", tokenUse: "service", permission: "PRODUCT_PUBLIC_VIEW", scope: "SERVICE", rate: "ExternalBulkRead", retry: "ExternalBulkReadRetry", idempotency: "NOT_APPLICABLE_READ_ONLY", runtime: "CURRENT_SOURCE_AUTH_AND_RATE_PARITY; FLEET_ENV_BINDING_REQUIRED", securityScheme: "ServiceBearer", ownerDecision: "OD-A6-05" },
   { file: "sku.v1.yaml", operationId: "getSkuOperationalStatusV1", authClass: "SERVICE_BEARER", audience: "ginsengfood-ops-core-external-bulk-read-v1", tokenUse: "service", permission: "SELLABLE_STATUS_VIEW", scope: "SERVICE", rate: "ExternalBulkRead", retry: "ExternalBulkReadRetry", idempotency: "NOT_APPLICABLE_READ_ONLY", runtime: "CURRENT_SOURCE_AUTH_AND_RATE_PARITY; FLEET_ENV_BINDING_REQUIRED", securityScheme: "ServiceBearer" },
+  // QĐ-6 (D-m12-213): approved production order and availability milestone per SKU, read with the SKU catalog permission.
+  { file: "sku.v1.yaml", operationId: "getSkuProductionAvailabilityV1", authClass: "SERVICE_BEARER", audience: "ginsengfood-ops-core-external-bulk-read-v1", tokenUse: "service", permission: "SKU_CATALOG_VIEW", scope: "SERVICE", rate: "ExternalBulkRead", retry: "ExternalBulkReadRetry", idempotency: "NOT_APPLICABLE_READ_ONLY", runtime: "CURRENT_SOURCE_AUTH_AND_RATE_PARITY; FLEET_ENV_BINDING_REQUIRED", securityScheme: "ServiceBearer", ownerDecision: "D-m12-213" },
   { file: "recall-sale-lock.v1.yaml", operationId: "getRecallCaseV1", authClass: "SERVICE_BEARER", audience: "ginsengfood-ops-core-external-bulk-read-v1", tokenUse: "service", permission: "RECALL_CASE_VIEW", scope: "SERVICE", rate: "ExternalBulkRead", retry: "ExternalBulkReadRetry", idempotency: "NOT_APPLICABLE_READ_ONLY", runtime: "CURRENT_SOURCE_AUTH_AND_RATE_PARITY; FLEET_ENV_BINDING_REQUIRED", securityScheme: "ServiceBearer" },
   { file: "recall-sale-lock.v1.yaml", operationId: "getSaleLockV1", authClass: "SERVICE_BEARER", audience: "ginsengfood-ops-core-external-bulk-read-v1", tokenUse: "service", permission: "RECALL_HOLD_VIEW", scope: "SERVICE", rate: "ExternalBulkRead", retry: "ExternalBulkReadRetry", idempotency: "NOT_APPLICABLE_READ_ONLY", runtime: "CURRENT_SOURCE_AUTH_AND_RATE_PARITY; FLEET_ENV_BINDING_REQUIRED", securityScheme: "ServiceBearer" },
   { file: "misa-handoff.v1.yaml", operationId: "listMisaHandoffsV1", authClass: "OPERATOR_BEARER", audience: "ginsengfood-ops-core-external-operator-v1", tokenUse: "ABSENT", permission: "MISA_SYNC_VIEW", scope: "ADMIN_OPERATIONAL", rate: "ExternalOperatorRead", retry: "ExternalOperatorReadRetry", idempotency: "NOT_APPLICABLE_READ_ONLY", runtime: "CONDITIONAL_ROUTE_PRESENT; OWNER_ORDER_AND_RUNTIME_FLAG_REQUIRED; RATE_POLICY_NOT_IMPLEMENTED", securityScheme: "OperatorBearer" },
@@ -172,8 +174,8 @@ function assertOperation(operation, textOverride) {
   assert.match(response, /#\/components\/schemas\/ErrorEnvelope|schemas\/.*error.*schema\.json/);
 }
 
-assert.equal(operations.length, 26, "runtime security operation inventory must remain 26");
-assert.equal(new Set(operations.map(operation => operation.operationId)).size, 26, "operationId values must be unique");
+assert.equal(operations.length, 27, "runtime security operation inventory must remain 27");
+assert.equal(new Set(operations.map(operation => operation.operationId)).size, 27, "operationId values must be unique");
 
 for (const operation of operations) assertOperation(operation);
 
@@ -230,7 +232,7 @@ const m3Permissions = [
   "SELLABLE_CHECK", "SELLABLE_STATUS_VIEW", "SKU_CATALOG_VIEW", "RECALL_CASE_VIEW", "RECALL_HOLD_VIEW",
   "INVENTORY_ALLOCATION_CREATE", "INVENTORY_ALLOCATION_VIEW", "INVENTORY_BALANCE_VIEW", "WAREHOUSE_VIEW", "WAREHOUSE_RECEIPT_VIEW"
 ];
-// The 26-row table above is the X04D inventory; the list route of allocations is an X03B operation, so the
+// The 27-row table above is the X04D inventory; the list route of allocations is an X03B operation, so the
 // cross-check reads the declared x-audience and x-permission of every OpenAPI file instead.
 const declared = { audiences: new Set(), permissions: new Set() };
 for (const file of fs.readdirSync(path.join(root, "openapi/ops-core")).filter(name => name.endsWith(".yaml"))) {
@@ -270,7 +272,7 @@ const expectedPairs = [
   ["checkAvailabilityV1", "SELLABLE_CHECK"], ["getSellableStatusV1", "SELLABLE_STATUS_VIEW"],
   ["listInventoryAllocationsV1", "INVENTORY_ALLOCATION_VIEW"], ["listStockBalancesV1", "INVENTORY_BALANCE_VIEW"],
   ["listWarehousesV1", "WAREHOUSE_VIEW"], ["listWarehouseLocationsV1", "WAREHOUSE_VIEW"], ["listWarehouseReceiptsV1", "WAREHOUSE_RECEIPT_VIEW"],
-  ["getSkuV1", "SKU_CATALOG_VIEW"], ["getSkuOperationalStatusV1", "SELLABLE_STATUS_VIEW"],
+  ["getSkuV1", "SKU_CATALOG_VIEW"], ["getSkuProductionAvailabilityV1", "SKU_CATALOG_VIEW"], ["getSkuOperationalStatusV1", "SELLABLE_STATUS_VIEW"],
   ["getRecallCaseV1", "RECALL_CASE_VIEW"], ["getSaleLockV1", "RECALL_HOLD_VIEW"],
   ["reserveInventoryAllocationV1", "INVENTORY_ALLOCATION_CREATE"], ["releaseInventoryAllocationV1", "INVENTORY_ALLOCATION_CREATE"]
 ];
@@ -336,4 +338,4 @@ for (const phrase of [
 }
 assert.ok(squash(m3Notes).includes("`X-Correlation-Id` rules are in `docs/correlation-audit-standard.md`"), "notes point to the correlation rule");
 
-console.log("X04D external runtime v1 security metadata PASS: 26/26 operations plus negative tamper checks.");
+console.log("X04D external runtime v1 security metadata PASS: 27/27 operations plus negative tamper checks.");
