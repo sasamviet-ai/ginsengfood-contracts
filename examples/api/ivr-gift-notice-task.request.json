@@ -1,0 +1,25 @@
+{
+  "task_id": "gift-notice-order-20261212-001",
+  "version": "v1",
+  "correlation_id": "corr-ivr-20261212-001",
+  "official_order_id": "order-20261212-001",
+  "order_code": "GF-ORD-20261212-001",
+  "order_version": "order-version-3",
+  "program_type": "TWENTY_FOUR_SEVEN",
+  "call_purpose": "GIFT_RECIPIENT_NOTICE",
+  "gift_notice": {
+    "sender_name": "Lan",
+    "product_phrase": "Sâm Alpha và 1 sản phẩm khác"
+  },
+  "phone_ref": "phone-ref-recipient-001",
+  "phone_masked": "+84******456",
+  "phone_validation_status": "PHONE_VALID",
+  "no_direct_order_update": true,
+  "not_for_quote_cart_draft": true,
+  "idempotency": {
+    "idempotencyKey": "ivr-gift-notice-order-20261212-001"
+  },
+  "source": {
+    "sourceId": "business-platform-order-core"
+  }
+}

@@ -1,0 +1,14 @@
+version: v1
+name: ivr-call-purpose
+title: IVR Call Purpose
+description: What an IVR call task is for. Added with 1.0.0-draft.53 of the M8 contract (M8-QT-001, M3-QT-056, 12/12/2026); a task without the field is ORDER_CONFIRMATION. The M8 spec of record is ginsengfood-ivr specs/api/openapi/ivr-order-confirmation.v1.yaml (draft.53) and docs/quy-tac/goi-bao-qua-nguoi-nhan.md in that repo.
+source_documents:
+  - docs/documents/2. pack/09-PACK-09-IVR-ORDER-CONFIRMATION.md
+values:
+  - value: ORDER_CONFIRMATION
+    description: Default. IVR calls the buyer to confirm the order; the buyer presses 1 to confirm or 0 to cancel.
+  - value: GIFT_RECIPIENT_NOTICE
+    description: IVR calls the recipient of a confirmed gift order and reads one message, no key. The task carries gift_notice (sender_name, product_phrase) and the recipient's phone. The call never changes the order; the result is recorded by Order Core only (result IVR_NOTICE_DELIVERED, recommended action CORE_RECORD_NOTICE_RESULT).
+compatibility:
+  breaking_change: Removing a value, or treating a GIFT_RECIPIENT_NOTICE result as an order confirmation, cancellation or release of the order, is breaking.
+todos: []

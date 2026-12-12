@@ -4,6 +4,15 @@ Changelog này ghi lại thay đổi của contract repo `ginsengfood-contracts`
 
 ## Unreleased
 
+### IVR: call purpose `GIFT_RECIPIENT_NOTICE`, result `IVR_NOTICE_DELIVERED` (M8-QT-001, M3-QT-056, additive)
+
+Decision of the owner on 11/12/2026: when a gift order (buyer is not the recipient) is confirmed, IVR calls the recipient and reads one message, no key. **Classification: additive** (new optional field, new enum value, new enum file; a task without `call_purpose` is `ORDER_CONFIRMATION` and behaves as before).
+
+- **Task.** `call_purpose` (`ORDER_CONFIRMATION` | `GIFT_RECIPIENT_NOTICE`) and `gift_notice` {`sender_name` up to 60, `product_phrase` up to 80 characters}; `gift_notice` is required for the gift purpose and forbidden otherwise. The phone fields of such a task are the recipient's.
+- **Result.** New `result_status` `IVR_NOTICE_DELIVERED` (recipient answered and the whole notice was played); the callback carries `call_purpose`. Order Core only records "recipient called"; the order state never changes. Not delivered after 2 attempts in 24 hours is reported with the existing no-answer, invalid-phone or window-expired results.
+- **M8 spec of record.** `ginsengfood-ivr` `specs/api/openapi/ivr-order-confirmation.v1.yaml` 1.0.0-draft.53 and `order-core-ivr-callback.target-v1.yaml` (recommended action `CORE_RECORD_NOTICE_RESULT`); rule text in that repo's `docs/quy-tac/goi-bao-qua-nguoi-nhan.md`.
+- Files: `enums/ivr/ivr-call-purpose.yaml` (new), `enums/ivr/ivr-result-status.yaml`, `schemas/ivr/ivr-confirmation-task.schema.json`, `schemas/ivr/ivr-result-callback.schema.json`, examples `ivr-gift-notice-task.request.json`, `ivr-notice-delivered-callback.request.json`, fixtures `ivr-gift-notice-task.v1.fixture.json`, `ivr-notice-delivered.v1.fixture.json` and their entries in `fixture-manifest.v1.yaml`.
+
 ### Reserve: 24-hour window, 48-hour total from the source's first hold, `TOTAL_HOLD_CAP_REACHED`; ledger `FINISHED_GOODS_COMBO_BAG` (D-m12-202, WP-HD48)
 
 Decision D-m12-202 of 08/12/2026, replacing D-m12-168 (02/12/2026, 26 hours per call and 7 days in total), applying the owner rule QT-CHUNG-016 (24 hours per call, at most 48 hours in total counted from the first hold). ops-core builds it (`3a789be6e`, rule V5 of `docs/quy-tac/giu-hang-48-gio.md`). **Classification, per `compatibility/breaking-change-policy.md`: two lower current defaults and one behaviour change of the reserve, no field, type, status code or `error.code` changes; one additive stable reason token; one new value in a closed enum, sent only after the consumer confirms.**

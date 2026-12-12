@@ -1,0 +1,13 @@
+{
+  "callback_id": "ivr-callback-20261212-001",
+  "version": "v1",
+  "task_id": "gift-notice-order-20261212-001",
+  "official_order_id": "order-20261212-001",
+  "call_purpose": "GIFT_RECIPIENT_NOTICE",
+  "result_status": "IVR_NOTICE_DELIVERED",
+  "result_state": "NORMALIZED",
+  "is_counted_customer_attempt": true,
+  "requires_core_revalidation": true,
+  "input_signal_only": true,
+  "no_direct_order_update": true
+}

@@ -9,6 +9,8 @@ source_documents:
 values:
   - value: IVR_CONFIRMED
     description: Customer pressed the confirm key; Order Core must still revalidate before confirming the order.
+  - value: IVR_NOTICE_DELIVERED
+    description: Gift recipient answered and the whole notice was played (call_purpose GIFT_RECIPIENT_NOTICE, 1.0.0-draft.53). Order Core only records "recipient called"; the order state does not change.
   - value: IVR_CUSTOMER_CANCELLED
     description: Customer pressed the cancel key; Order Core decides final cancellation and notification.
   - value: CUSTOMER_CANCELLED_BY_IVR_KEY_0

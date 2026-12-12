@@ -150,6 +150,23 @@ fixtures:
     source_example: ../../examples/api/ivr-confirmation-task.request.json
     validates_against:
       - ../../schemas/ivr/ivr-confirmation-task.schema.json
+  - file: ivr-gift-notice-task.v1.fixture.json
+    contract_area: ivr
+    provider: business-platform
+    consumers:
+      - ivr-adapter
+      - order-runtime
+    source_example: ../../examples/api/ivr-gift-notice-task.request.json
+    validates_against:
+      - ../../schemas/ivr/ivr-confirmation-task.schema.json
+  - file: ivr-notice-delivered.v1.fixture.json
+    contract_area: ivr
+    provider: business-platform
+    consumers:
+      - order-runtime
+    source_example: ../../examples/api/ivr-notice-delivered-callback.request.json
+    validates_against:
+      - ../../schemas/ivr/ivr-result-callback.schema.json
   - file: ivr-result-callback.v1.fixture.json
     contract_area: ivr
     provider: business-platform

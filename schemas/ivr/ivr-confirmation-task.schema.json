@@ -16,6 +16,17 @@
     "customer_id": { "type": "string", "description": "Customer id used for trust/eligibility resolution." },
     "trusted_customer_decision": { "type": "string", "description": "Trust decision from Order Core policy." },
     "program_type": { "type": "string", "description": "Program type. Prefer enums/ivr/ivr-program-type.yaml." },
+    "call_purpose": { "type": "string", "enum": ["ORDER_CONFIRMATION", "GIFT_RECIPIENT_NOTICE"], "description": "What the call is for; absent means ORDER_CONFIRMATION. See enums/ivr/ivr-call-purpose.yaml." },
+    "gift_notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Required when call_purpose is GIFT_RECIPIENT_NOTICE, forbidden otherwise. The phone fields of such a task are the recipient's.",
+      "properties": {
+        "sender_name": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Name of the gift giver, read after \"Anh/Chị\"." },
+        "product_phrase": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Product phrase composed by Order Core, read as sent (several products: the first one and \"và N sản phẩm khác\")." }
+      },
+      "required": ["sender_name", "product_phrase"]
+    },
     "max_attempts": { "type": "integer", "minimum": 1, "description": "Program-specific customer-counted attempt limit." },
     "confirmation_window_seconds": { "type": "integer", "minimum": 0, "description": "Program-specific confirmation window." },
     "official_contact_id": { "type": "string", "description": "Official contact selected by Order Core." },
@@ -31,5 +42,12 @@
     "evidence_refs": { "type": "array", "items": { "$ref": "../common/evidence-ref.schema.json" } },
     "audit_refs": { "type": "array", "items": { "$ref": "../common/audit.schema.json" } }
   },
-  "required": ["task_id", "version", "official_order_id"]
+  "required": ["task_id", "version", "official_order_id"],
+  "allOf": [
+    {
+      "if": { "properties": { "call_purpose": { "const": "GIFT_RECIPIENT_NOTICE" } }, "required": ["call_purpose"] },
+      "then": { "required": ["gift_notice"] },
+      "else": { "not": { "required": ["gift_notice"] } }
+    }
+  ]
 }
